@@ -1,0 +1,86 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+class DesignSystemTest extends TestCase
+{
+    public function test_card_component_renders_its_slot_with_the_shared_radius_token(): void
+    {
+        $this->blade('<x-card>Contenido de prueba</x-card>')
+            ->assertSee('Contenido de prueba')
+            ->assertSee('rounded-[var(--radius)]', false);
+    }
+
+    public function test_window_component_renders_the_legend_and_the_three_dots(): void
+    {
+        $this->blade('<x-window title="mapa público">x</x-window>')
+            ->assertSee('mapa público')
+            ->assertSee('bg-accent', false);
+    }
+
+    public function test_step_component_renders_number_title_and_description(): void
+    {
+        $this->blade('<x-step number="01" title="Reportá el corte">Elegí el punto en el mapa.</x-step>')
+            ->assertSee('01')
+            ->assertSee('Reportá el corte')
+            ->assertSee('Elegí el punto en el mapa.');
+    }
+
+    public function test_tag_component_uses_the_soft_accent(): void
+    {
+        $this->blade('<x-tag>Activo</x-tag>')
+            ->assertSee('Activo')
+            ->assertSee('bg-accent-soft', false);
+    }
+
+    public function test_button_component_supports_both_variants(): void
+    {
+        $this->blade('<x-button>Guardar</x-button>')
+            ->assertSee('Guardar')
+            ->assertSee('bg-accent', false);
+
+        $this->blade('<x-button variant="secondary">Cancelar</x-button>')
+            ->assertSee('Cancelar')
+            ->assertSee('border-border', false);
+    }
+
+    public function test_field_component_shows_the_inline_validation_error(): void
+    {
+        $this->withViewErrors(['email' => 'El correo es obligatorio.'])
+            ->blade('<x-field name="email" label="Correo" />')
+            ->assertSee('Correo')
+            ->assertSee('El correo es obligatorio.');
+    }
+
+    public function test_time_component_prints_utc_on_the_server(): void
+    {
+        $this->blade('<x-time :value="$value" />', ['value' => now()])
+            ->assertSee('datetime=', false)
+            ->assertSee('UTC');
+    }
+
+    public function test_layout_renders_the_navigation(): void
+    {
+        $this->blade('<x-layouts.app title="Prueba"><p>hola</p></x-layouts.app>')
+            ->assertSee('Prueba')
+            ->assertSee('Inicio')
+            ->assertSee('Mapa');
+    }
+
+    public function test_custom_404_page_renders(): void
+    {
+        $this->get('/esta-ruta-no-existe')
+            ->assertNotFound()
+            ->assertSee('Página no encontrada');
+    }
+
+    public function test_error_pages_render(): void
+    {
+        $this->view('errors.403')->assertSee('Acceso denegado');
+        $this->view('errors.419')->assertSee('La sesión expiró');
+        $this->view('errors.429')->assertSee('Demasiadas solicitudes');
+        $this->view('errors.500')->assertSee('Algo salió mal');
+    }
+}
