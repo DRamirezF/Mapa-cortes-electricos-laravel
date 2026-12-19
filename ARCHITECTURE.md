@@ -49,6 +49,7 @@ flowchart LR
 - `nginx` es otra imagen: sirve `public/` copiado desde la etapa de compilación (sin volúmenes que conserven assets viejos).
 - `app` no habla con la base hasta que su `healthcheck` está verde (`depends_on: condition: service_healthy`).
 - Postgres y Redis persisten en volúmenes con nombre.
+- El volumen `app-key` comparte la `APP_KEY` entre `app`, `worker` y `scheduler` cuando el entorno no la define.
 
 ## 3. Capas y flujo de una solicitud
 
@@ -252,7 +253,7 @@ WHERE status = 'active'
 
 ## 7. Consideraciones de seguridad
 
-- **CSRF** en todos los formularios (`@csrf` / middleware `VerifyCsrfToken`), incluida la página de error 419.
+- **CSRF:** el middleware `PreventRequestForgery` revisa el origen de la petición (`Sec-Fetch-Site`) y, si eso no alcanza, exige el token (`@csrf`) en todos los formularios. Un token inválido responde 419, con su página de error.
 - **Sesión:** regeneración al iniciar sesión (Fortify), cookies `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS.
 - **Livewire, estado modificable por el cliente:** los IDs viajan con `#[Locked]` y cada acción llama `$this->authorize()` con la Policy **antes** de tocar el modelo. Hay tests que manipulan el estado del componente y esperan 403.
 - **Autorización en el servidor para todas las acciones** (Livewire, POST y JSON), no solo en `mount()` ni en el middleware de la ruta.
