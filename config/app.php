@@ -97,7 +97,8 @@ return [
 
     'cipher' => 'AES-256-CBC',
 
-    'key' => env('APP_KEY'),
+    // Sin APP_KEY en el entorno se usa la que crea docker/php/entrypoint.sh.
+    'key' => env('APP_KEY') ?: (is_file('/var/lib/app/app.key') ? file_get_contents('/var/lib/app/app.key') : null),
 
     'previous_keys' => [
         ...array_filter(

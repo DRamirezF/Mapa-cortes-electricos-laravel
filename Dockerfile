@@ -4,9 +4,9 @@
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
-RUN composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-autoloader
+RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-autoloader
 COPY . .
-RUN composer dump-autoload --optimize --no-scripts
+RUN composer dump-autoload --no-dev --optimize --no-scripts
 
 # ---------- 2. Recursos frontend (Vite + Tailwind) ----------
 FROM node:22-alpine AS assets
@@ -32,7 +32,8 @@ RUN chmod 755 /usr/local/bin/entrypoint
 WORKDIR /var/www/html
 COPY --from=vendor /app /var/www/html
 COPY --from=assets /app/public/build ./public/build
-RUN chown -R www-data:www-data storage bootstrap/cache
+RUN mkdir -p /var/lib/app \
+ && chown -R www-data:www-data storage bootstrap/cache /var/lib/app
 USER www-data
 ENTRYPOINT ["entrypoint"]
 CMD ["php-fpm"]
