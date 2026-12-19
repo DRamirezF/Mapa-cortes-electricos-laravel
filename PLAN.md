@@ -1,0 +1,258 @@
+# PLAN.md: Mapa de Cortes Eléctricos (monolito Laravel)
+
+> Plan escrito el viernes 18 de diciembre de 2026, antes de cualquier código de la aplicación.
+> Este documento no se reescribe. Al final agregaré la sección «Retrospectiva», para comparar lo estimado con lo real.
+
+## 1. Plazos y disponibilidad
+
+| Hito | Fecha |
+|---|---|
+| Prueba recibida | miércoles 16 dic 2026, 17:27 |
+| Plan escrito | viernes 18 dic 2026 |
+| Meta propia de entrega | martes 22 dic 2026, fin del día |
+| Último push permitido por este plan | miércoles 23 dic 2026, 14:00 |
+| Límite de entrega | miércoles 23 dic 2026, 17:27 |
+
+Disponibilidad: dedicación completa. Sábado desde la mañana (unas 8 horas) y de domingo a martes unas 10 horas por día. El miércoles por la mañana (unas 4 horas) es la reserva.
+
+## 2. Supuestos de la estimación
+
+- La estimación total (33 horas) supera el rango del enunciado (16 a 24 horas) porque incluye la revisión del código de cada módulo antes de integrarlo y dos verificaciones de instalación limpia.
+- Todo el entorno (PHP, Composer, Node y los tests) corre en Docker.
+- Las estimaciones son de trabajo efectivo y no incluyen pausas.
+- Cada estimación lleva una confianza (alta, media o baja).
+
+## 3. Forma de trabajo
+
+- El primer commit va directo a `main` y contiene solo `PLAN.md`, `.gitignore` y `.gitattributes` (`eol=lf`). Se sube a GitHub en el momento.
+- Después, cada módulo se trabaja en una rama propia y se integra con un pull request.
+- Commits pequeños con el formato de commits convencionales.
+- Cada módulo incluye sus tests. No hay una fase de tests al final.
+- Un módulo está terminado cuando:
+  - Sus tests pasan,
+  - Pint y Larastan no reportan errores,
+  - Sus ADR en `ARCHITECTURE.md` están actualizados,
+  - Y el código fue revisado.
+- **Medición del tiempo real:** la descripción de cada pull request registra la hora de inicio y de fin de cada tarea. La Retrospectiva usa esos datos.
+
+## 4. Hitos
+
+| Hito | Criterio de cumplimiento | Fecha prevista |
+|---|---|---|
+| H1. Plan | `PLAN.md` está en el primer commit y en GitHub | sábado 19, madrugada |
+| H2. Entorno | Un clon nuevo del repositorio arranca con `docker compose up -d` | sábado 19, noche |
+| H3. Base visual y autenticación | Registro, inicio y cierre de sesión con el diseño final | domingo 20 |
+| H4. Backend completo | Dominio, límites, expiración y API pública, con tests | lunes 21 |
+| H5. Interfaz completa | Crear, editar, cerrar y listar reportes; mapa público en la portada y en su página | martes 22 |
+| H6. Entrega | Instalación limpia verificada, Retrospectiva escrita, repositorio público y correo de entrega enviado | martes 22 |
+
+## 5. Tareas en orden de ejecución
+
+Los módulos conservan su número. M07 se ejecuta antes que M02 para que las pantallas de autenticación se construyan una sola vez, con el diseño final.
+
+### M00. Plan y arquitectura — 2,25 h · confianza alta
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 0.1 | Escribir `PLAN.md`; primer commit y push a GitHub | 0,5 h |
+| 0.2 | Listar las ambigüedades del enunciado. Decidir cuáles se consultan por correo; el resto va a «Suposiciones» | 0,25 h |
+| 0.3 | Borrador de `ARCHITECTURE.md`: diagrama de servicios, diagrama de capas, modelo de datos, superficie HTTP y ADR iniciales | 1,5 h |
+
+### M01. Docker y entorno — 4,25 h · confianza baja
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 1.1 | Instalar Docker Desktop con WSL2 y comprobar que funciona | 0,5 h |
+| 1.2 | Crear la aplicación Laravel 13 con `composer create-project` dentro de un contenedor, en una carpeta temporal, y moverla al repositorio | 0,25 h |
+| 1.3 | Dockerfile de varias etapas: Composer, Node (compila los recursos con Vite) y PHP-FPM final, sin Node y sin `root`, con permisos en `storage` y `bootstrap/cache`. Nginx copia `public/` desde la etapa de compilación | 1 h |
+| 1.4 | `docker-compose.yml`: app, Nginx, PostgreSQL con PostGIS, Redis, worker de colas y scheduler. Comprobaciones de estado, `depends_on` con `service_healthy` y volúmenes | 0,75 h |
+| 1.5 | Entorno de desarrollo: archivo de Compose aparte con el código montado como volumen. Etapa con dependencias de desarrollo para correr los tests | 0,5 h |
+| 1.6 | `.env.example` completo; `APP_KEY` generada una sola vez y compartida por app, worker y scheduler; comando único de migraciones y seeders | 0,5 h |
+| 1.7 | Hook de git que exige Pint; Larastan en nivel bajo | 0,25 h |
+| 1.8 | Prueba temprana de instalación limpia: clonar en otra carpeta y arrancar | 0,25 h |
+| 1.9 | Revisión del código | 0,25 h |
+
+### M07. Sistema de diseño — 2,5 h · confianza media
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 7.1 | Tokens en Tailwind v4 (`@theme`) con los nombres exactos del enunciado, tipografías y fondo con cuadrícula | 0,5 h |
+| 7.2 | Componentes Blade: tarjeta, panel de ventana, paso, etiqueta, botón y campo con error en línea | 0,75 h |
+| 7.3 | Layout, barra de navegación y páginas de error 403, 404, 419, 429 y 500 | 0,75 h |
+| 7.4 | Componente `<x-time>`: el servidor imprime UTC y el navegador lo muestra en la zona del usuario con `Intl` | 0,25 h |
+| 7.5 | Revisión del código | 0,25 h |
+
+### M02. Autenticación — 2 h · confianza alta
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 2.1 | Fortify sin vistas propias; sesiones en Redis, regeneración de sesión y cookies seguras | 0,5 h |
+| 2.2 | Pantallas de inicio de sesión y registro con los componentes de M07 | 0,5 h |
+| 2.3 | Límites de solicitudes en el inicio de sesión **y** en el registro | 0,25 h |
+| 2.4 | Tests: registro, inicio y cierre de sesión, acceso de invitados y usuarios, límites de autenticación | 0,5 h |
+| 2.5 | Revisión del código | 0,25 h |
+
+### M03. Dominio de reportes — 3,5 h · confianza media
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 3.1 | Migración: ULID, `geography(Point)`, índice GiST, índice sobre estado y vencimiento, marcas de tiempo en UTC | 0,5 h |
+| 3.2 | Modelo, enums de estado y de tipo de duración, casts, relaciones, protección de asignación masiva y scope de activos | 0,5 h |
+| 3.3 | Clase única de reglas de validación, con los límites tomados de la configuración | 0,25 h |
+| 3.4 | Actions para crear, editar (techo de 72 horas y vencimiento futuro) y cerrar. Cada una vuelve a comprobar que el reporte siga activo | 1 h |
+| 3.5 | Policy de reportes | 0,25 h |
+| 3.6 | Factory y seeder: usuario de demostración y cortes de ejemplo | 0,25 h |
+| 3.7 | Tests: autorización entre usuarios, reporte que vence durante la edición, límites de la edición | 0,5 h |
+| 3.8 | Revisión del código | 0,25 h |
+
+### M04. Prevención de abusos — 1,75 h · confianza media
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 4.1 | Límite de reportes nuevos por hora y por usuario dentro de la Action de creación, configurable por variables de entorno | 0,5 h |
+| 4.2 | Máximo de reportes activos por usuario, con bloqueo de fila dentro de una transacción | 0,5 h |
+| 4.3 | Excepciones de dominio y tests de ambos límites | 0,5 h |
+| 4.4 | Revisión del código | 0,25 h |
+
+### M05. Expiración — 1,75 h · confianza alta
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 5.1 | `expires_at` siempre definido; el scope de activos se usa en todas las lecturas | 0,5 h |
+| 5.2 | Tarea programada cada minuto que encola un job; el job llama a la Action de expiración | 0,5 h |
+| 5.3 | Tests: duración fija, «hasta que se cierre», tope de 72 horas y scheduler atrasado | 0,5 h |
+| 5.4 | Revisión del código | 0,25 h |
+
+### M06. API del mapa público — 2,25 h · confianza media
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 6.1 | `GET /api/v1/outages` con filtro por área visible: busca círculos que intersectan la ventana, no solo centros dentro de ella. Límite holgado por IP | 0,75 h |
+| 6.2 | API Resource con campos explícitos y sin datos personales; formato de error JSON uniforme | 0,5 h |
+| 6.3 | `docs/openapi.yaml` | 0,25 h |
+| 6.4 | Tests: área visible, círculo que entra sin su centro, orden lat/lng, ausencia de datos personales, errores de validación | 0,5 h |
+| 6.5 | Revisión del código | 0,25 h |
+
+### M08. Adaptador del mapa — 2,75 h · confianza baja
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 8.1 | Componente Blade `<x-map>` con la configuración inyectada desde `config()` en tiempo de ejecución | 0,5 h |
+| 8.2 | Adaptador JavaScript sobre Leaflet: crear, destruir, círculos en metros, marcador arrastrable, eventos, íconos empaquetados con Vite y atribución de OpenStreetMap | 1,25 h |
+| 8.3 | Estabilidad ante re-renderizados de Livewire (`wire:ignore`, inicialización idempotente) y documentación de la comunicación con Livewire | 0,75 h |
+| 8.4 | Revisión del código | 0,25 h |
+
+### M09. Pantallas de reportes — 5 h · confianza baja
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 9.1 | Crear reporte: punto por clic o arrastre; vista previa del radio en Alpine, sin servidor; duración; aviso de cortes cercanos | 1,25 h |
+| 9.2 | «Mis reportes»: paginación, estado y tiempo restante | 0,75 h |
+| 9.3 | Editar: radio, descripción y contador de duración con techo y piso | 1,25 h |
+| 9.4 | Cerrar («La electricidad ha vuelto») | 0,25 h |
+| 9.5 | Estados de carga, vacío y error; mensajes de validación junto a cada campo | 0,25 h |
+| 9.6 | Tests con `Livewire::test()`: datos válidos e inválidos, manipulación del estado del componente, límites mostrados en la interfaz | 0,75 h |
+| 9.7 | Revisión del código | 0,5 h |
+
+### M10. Mapa público — 2,25 h · confianza media
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 10.1 | Portada: sección principal, «cómo funciona» y mapa | 0,75 h |
+| 10.2 | Página del mapa: consulta periódica, pausa con la pestaña oculta, recarga al mover o hacer zoom, detalle con la descripción insertada como texto | 1 h |
+| 10.3 | Diseño adaptable a móviles, contraste y prueba de que el HTML no contiene datos personales | 0,25 h |
+| 10.4 | Revisión del código | 0,25 h |
+
+### M11. Documentación y entrega — 2,75 h · confianza media
+
+| # | Tarea | Estimación |
+|---|---|---|
+| 11.1 | `ARCHITECTURE.md` final: ADR, seguridad, escalabilidad y tabla de rutas | 0,75 h |
+| 11.2 | `README.md` completo, con «Suposiciones», funcionalidades opcionales y «Limitaciones conocidas» | 0,75 h |
+| 11.3 | Instalación limpia final: clonar en una carpeta nueva y seguir el README desde cero | 0,5 h |
+| 11.4 | Retrospectiva | 0,5 h |
+| 11.5 | Repositorio público verificado desde una ventana de incógnito; responder el correo con la URL | 0,25 h |
+
+## 6. Calendario
+
+| Día | Módulos | Horas |
+|---|---|---|
+| Sábado 19, madrugada | M00 (0.1) | 0,5 |
+| Sábado 19, tarde y noche | M00 (resto), M01 | 6 |
+| Domingo 20 | M07, M02, M03 | 8 |
+| Lunes 21 | M04, M05, M06, M08, M09 (9.1) | 9,75 |
+| Martes 22 | M09 (resto), M10, M11 | 8,75 |
+| Miércoles 23 (hasta las 14:00) | Reserva | ~4 |
+| **Total estimado** | | **33** |
+
+## 7. Puntos de control
+
+Al final de cada día se compara lo planeado con lo hecho:
+
+- **Atraso menor a 2 horas:** se recupera al día siguiente.
+- **Atraso de 2 horas o más:** se aplica el siguiente recorte de la sección 9.
+- **El miércoles a las 14:00** se hace el último push, esté como esté.
+
+## 8. Cobertura de los tests exigidas (5.1.12)
+
+| Prueba exigida | Módulo |
+|---|---|
+| Autenticación: registro, inicio y cierre de sesión, acceso de invitados y usuarios | M02 |
+| Creación de reportes con datos válidos e inválidos, a nivel de componente Livewire | M09 |
+| Un usuario no puede editar ni cerrar reportes ajenos, aunque manipule el estado o el payload | M03 (Policy y Actions), M09 (componentes) |
+| Límites de solicitudes y de reportes activos | M04 (y M02 para autenticación) |
+| Expiración por duración fija y «hasta que se cierre», con el tope de 72 horas | M05 |
+| El mapa público no filtra datos personales | M06 (JSON), M10 (HTML y estado de Livewire) |
+
+## 9. Recortes si hay atraso (en este orden)
+
+Nunca se recorta un requisito obligatorio del enunciado.
+
+1. Las funcionalidades opcionales no se empiezan.
+2. `wire:navigate` no se usa.
+3. El aviso de cortes cercanos se elimina. El ADR de duplicados queda como «permitir superposición».
+4. Larastan se quita del flujo; Pint se mantiene.
+5. El contador de duración se simplifica (menos botones). Las reglas del servidor no cambian.
+6. La pausa de la consulta periódica con la pestaña oculta se elimina.
+
+## 10. Funcionalidades opcionales
+
+Solo si todo lo obligatorio está terminado y la reserva del miércoles sigue intacta. En este orden: B7 (integración continua con GitHub Actions), B9 (historial y estadísticas), B2 (confirmación de la comunidad) y B4 (pruebas de navegador).
+
+## 11. Riesgos y mitigación
+
+Probabilidad e impacto: A = alto, M = medio, B = bajo.
+
+| # | Riesgo | Prob. | Impacto | Mitigación |
+|---|---|---|---|---|
+| R1 | Un commit de código aparece antes que `PLAN.md` | B | A (descalifica) | El primer commit solo tiene `PLAN.md`, `.gitignore` y `.gitattributes`, y se sube a GitHub antes de crear la aplicación |
+| R2 | El sistema no arranca siguiendo el README | M | A (descalifica) | Instalación limpia al terminar M01 y otra vez en M11 |
+| R3 | Un secreto o el `.env` termina en el repositorio | B | A (descalifica) | `.gitignore` desde el primer commit; revisar `git status` antes de cada commit |
+| R4 | Push después del límite o repositorio privado | B | A (descalifica) | Último push el miércoles a las 14:00; verificación desde una ventana de incógnito |
+| R5 | Finales de línea CRLF rompen los scripts dentro de Linux | M | A | `.gitattributes` con `eol=lf` desde el primer commit |
+| R6 | `APP_KEY` vacía o distinta en cada contenedor | M | A | Se genera una vez y la comparten app, worker y scheduler |
+| R7 | La carpeta del repositorio ya no está vacía cuando se crea la aplicación | A | M | `composer create-project` en un contenedor, en una carpeta temporal, y mover el resultado al repositorio |
+| R8 | Montar el código desde el disco de Windows es lento | M | M | Medirlo en M01; si es lento, mover el repositorio al sistema de archivos de WSL2 |
+| R9 | Permisos de `storage` y `bootstrap/cache` al ejecutar sin `root` | M | M | Asignar propietario en el Dockerfile; probar desde la primera imagen |
+| R10 | `depends_on` sin comprobación de estado no espera a la base de datos | M | M | `healthcheck` y `condition: service_healthy` |
+| R11 | Nginx sirve recursos viejos desde un volumen compartido | M | M | Nginx copia `public/` desde la etapa de compilación |
+| R12 | Cambios de API en Laravel 13, Livewire 4 o Tailwind 4 | M | M | Consultar la documentación oficial actual antes de usar cada API |
+| R13 | El registro no tiene límite de solicitudes por defecto en Fortify | A | M | Límite explícito y prueba específica |
+| R14 | Las acciones de Livewire no pasan por el middleware de la ruta | A | A | Límites dentro de la Action; autorización con la Policy dentro de cada acción; identificadores con `#[Locked]` |
+| R15 | Datos personales en el JSON, el HTML o el estado de Livewire | M | A | API Resource con campos explícitos; el mapa público no pasa datos por Livewire; pruebas que buscan nombre, correo e identificador |
+| R16 | XSS por la descripción en el detalle del mapa | M | A | Insertar la descripción como texto, nunca como HTML |
+| R17 | Dos envíos simultáneos superan el máximo de reportes activos | B | M | Bloqueo de fila dentro de una transacción |
+| R18 | El scheduler se atrasa y aparecen reportes vencidos | M | A | La lectura filtra por `expires_at`; el scheduler solo actualiza el estado guardado |
+| R19 | Se filtra por el centro y desaparecen círculos que sí se ven | M | M | La consulta busca círculos que intersectan la ventana; prueba específica |
+| R20 | Orden lat/lng invertido o mezcla de kilómetros y metros | A | M | Una sola conversión en el adaptador y otra en el backend, con pruebas |
+| R21 | `wire:model.live` en el radio rompe la vista previa sin servidor | M | M | El radio vive en Alpine y se envía a Livewire al guardar |
+| R22 | El mapa se duplica o pierde estado cuando Livewire re-renderiza | A | M | `wire:ignore`, inicialización idempotente y `destroy()`; prueba manual en cada pantalla con mapa |
+| R23 | Los íconos de marcador de Leaflet no cargan con Vite | A | B | Importar los íconos como recursos de Vite dentro del adaptador |
+| R24 | PostGIS no existe en SQLite | A | M | Las pruebas corren contra PostgreSQL con PostGIS en Docker |
+| R25 | Política de uso de las teselas de OpenStreetMap | B | B | Atribución visible; proveedor intercambiable desde el adaptador; documentado en `ARCHITECTURE.md` |
+| R26 | Cambio en vivo durante la revisión | M | M | Cada valor de negocio vive en un solo lugar (configuración y clase de reglas) |
+| R27 | El martes concentra demasiado trabajo | A | M | Puntos de control diarios, recortes en orden y reserva del miércoles |
+
+## Retrospectiva
+
+Se completa al final del proyecto.
