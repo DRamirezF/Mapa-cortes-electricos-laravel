@@ -1,0 +1,10 @@
+#!/bin/sh
+# Exige Pint antes de commitear. Requiere el entorno de desarrollo corriendo.
+# Instalación (una vez por repo): git config core.hooksPath .githooks
+files=$(git diff --cached --name-only --diff-filter=ACM -- '*.php')
+[ -z "$files" ] && exit 0
+if ! docker compose ps --status running --services 2>/dev/null | grep -qx app; then
+    echo "pre-commit: el contenedor app no está corriendo; levantá el entorno de desarrollo." >&2
+    exit 1
+fi
+docker compose exec -T app ./vendor/bin/pint --test $files
