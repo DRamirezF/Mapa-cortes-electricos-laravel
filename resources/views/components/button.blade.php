@@ -2,7 +2,7 @@
 
 @php
     $variants = [
-        'primary' => 'bg-accent text-white hover:opacity-90',
+        'primary' => 'bg-accent text-text hover:brightness-95',
         'secondary' => 'border border-border bg-bg text-text hover:bg-accent-soft',
     ];
 @endphp
