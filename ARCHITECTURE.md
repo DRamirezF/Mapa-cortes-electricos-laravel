@@ -176,7 +176,7 @@ El endpoint JSON devuelve solo: `id` público, `lat`, `lng`, `radius_m`, `starte
 **Contexto.** El enunciado permite starter kit oficial o Fortify y pide justificar.
 **Decisión.** Laravel Fortify (headless) para login, registro, logout y reseteo de contraseña; las vistas (Blade/Livewire) las escribimos nosotros.
 **Por qué.** El starter kit de Livewire ya usa Fortify por debajo, pero trae Flux UI, 2FA, ajustes de perfil y teams: mucho código ajeno que hay que explicar línea por línea y re-estilizar a los tokens del enunciado. Con Fortify solo, el backend de seguridad es el probado y la UI es la mínima que cumple las pautas visuales.
-**Sesiones.** Guard `web` por sesión, almacenadas en Redis. Fortify regenera la sesión al iniciar sesión; las cookies van `HttpOnly`, `SameSite=Lax` y `Secure` cuando `APP_URL` es HTTPS.
+**Sesiones.** Guard `web` por sesión, almacenadas en Redis. Fortify regenera la sesión al iniciar sesión; las cookies van `HttpOnly`, `SameSite=Lax` y `Secure` cuando `SESSION_SECURE_COOKIE=true` (en producción, detrás de HTTPS).
 **Consecuencias.** Hay que escribir las pantallas de auth y poner límites explícitos en login **y** registro (Fortify limita el login, no el registro por defecto).
 
 ### ADR 02 — Base de datos y consultas geográficas
