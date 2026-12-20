@@ -2,8 +2,8 @@
     <x-window title="403 · acceso denegado">
         <div class="flex flex-col items-center gap-3 px-6 py-16 text-center">
             <span class="font-mono text-xs uppercase tracking-widest text-text-muted">Error 403</span>
-            <h1 class="text-3xl font-bold tracking-tight text-text">Acceso denegado</h1>
-            <p class="max-w-md text-sm text-text-muted">No tenés permiso para ver esta página.</p>
+            <h1 class="text-3xl font-semibold tracking-tight text-text">Acceso denegado</h1>
+            <p class="max-w-md text-sm text-text-muted">No tienes permiso para ver esta página.</p>
             <a href="{{ url('/') }}" class="mt-4 font-mono text-xs uppercase tracking-widest text-text underline underline-offset-4">Volver al inicio</a>
         </div>
     </x-window>
