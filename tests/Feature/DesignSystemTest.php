@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class DesignSystemTest extends TestCase
@@ -17,17 +18,20 @@ class DesignSystemTest extends TestCase
 
     public function test_window_component_renders_the_legend_and_the_three_dots(): void
     {
-        $this->blade('<x-window title="mapa público">x</x-window>')
-            ->assertSee('mapa público')
-            ->assertSee('bg-accent', false);
+        $html = (string) $this->blade('<x-window title="mapa público">x</x-window>');
+
+        $this->assertStringContainsString('mapa público', $html);
+        $this->assertSame(3, substr_count($html, 'size-2 rounded-full'));
+        $this->assertSame(1, substr_count($html, 'size-2 rounded-full bg-accent'));
     }
 
     public function test_step_component_renders_number_title_and_description(): void
     {
-        $this->blade('<x-step number="01" title="Reportá el corte">Elegí el punto en el mapa.</x-step>')
+        $this->blade('<x-step number="01" title="Reporta el corte">Elige el punto en el mapa.</x-step>')
             ->assertSee('01')
-            ->assertSee('Reportá el corte')
-            ->assertSee('Elegí el punto en el mapa.');
+            ->assertSee('Reporta el corte')
+            ->assertSee('text-accent', false)
+            ->assertSee('Elige el punto en el mapa.');
     }
 
     public function test_tag_component_uses_the_soft_accent(): void
@@ -119,10 +123,15 @@ class DesignSystemTest extends TestCase
 
     public function test_error_pages_render(): void
     {
-        $this->view('errors.403')->assertSee('Acceso denegado');
-        $this->view('errors.419')->assertSee('La sesión expiró');
-        $this->view('errors.429')->assertSee('Demasiadas solicitudes');
-        $this->view('errors.500')->assertSee('Algo salió mal');
+        Route::middleware('web')->get('/_test/403', fn () => abort(403));
+        Route::middleware('web')->get('/_test/419', fn () => abort(419));
+        Route::middleware('web')->get('/_test/429', fn () => abort(429));
+        Route::middleware('web')->get('/_test/500', fn () => abort(500));
+
+        $this->get('/_test/403')->assertForbidden()->assertSee('Acceso denegado');
+        $this->get('/_test/419')->assertStatus(419)->assertSee('La sesión expiró');
+        $this->get('/_test/429')->assertStatus(429)->assertSee('Demasiadas solicitudes');
+        $this->get('/_test/500')->assertStatus(500)->assertSee('Algo salió mal');
     }
 
     public function test_500_page_does_not_depend_on_the_session(): void
