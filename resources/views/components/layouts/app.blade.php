@@ -15,17 +15,17 @@
             <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <a href="{{ url('/') }}" class="font-mono text-sm font-semibold tracking-tight text-text">MAPA·CORTES</a>
                 <div class="flex flex-wrap items-center gap-4 font-mono text-[11px] uppercase tracking-widest text-text-muted">
-                    <a href="{{ url('/') }}" class="transition hover:text-text">Inicio</a>
-                    <a href="{{ url('/mapa') }}" class="transition hover:text-text">Mapa</a>
+                    <a href="{{ url('/') }}" class="transition hover:text-text hover:font-semibold">Inicio</a>
+                    <a href="{{ url('/mapa') }}" class="transition hover:text-text hover:font-semibold">Mapa</a>
                     @auth
-                        <a href="{{ url('/reports') }}" class="transition hover:text-text">Mis reportes</a>
+                        <a href="{{ url('/reports') }}" class="transition hover:text-text hover:font-semibold">Mis reportes</a>
                         <form method="POST" action="{{ url('/logout') }}">
                             @csrf
-                            <button type="submit" class="uppercase tracking-widest transition hover:text-text">Salir</button>
+                            <button type="submit" class="uppercase tracking-widest transition hover:text-text hover:font-semibold">Salir</button>
                         </form>
                     @else
-                        <a href="{{ url('/login') }}" class="transition hover:text-text">Entrar</a>
-                        <a href="{{ url('/register') }}" class="transition hover:text-text">Registro</a>
+                        <a href="{{ url('/login') }}" class="transition hover:text-text hover:font-semibold">Entrar</a>
+                        <a href="{{ url('/register') }}" class="transition hover:text-text hover:font-semibold">Registro</a>
                     @endauth
                 </div>
             </nav>
