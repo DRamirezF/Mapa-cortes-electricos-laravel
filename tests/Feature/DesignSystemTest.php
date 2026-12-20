@@ -45,7 +45,7 @@ class DesignSystemTest extends TestCase
     {
         $this->blade('<x-button>Guardar</x-button>')
             ->assertSee('Guardar')
-            ->assertSee('bg-accent', false)
+            ->assertSee('border-accent', false)
             ->assertSee('hover:bg-accent-soft', false)
             ->assertDontSee('brightness-95');
 
