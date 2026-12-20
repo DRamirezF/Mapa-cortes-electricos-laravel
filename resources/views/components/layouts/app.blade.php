@@ -1,18 +1,19 @@
 @props(['title' => null])
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="es">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title ?? config('app.name') }}</title>
+    @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen font-sans antialiased">
     <header class="border-b border-border bg-bg">
         <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
             <a href="{{ url('/') }}" class="font-mono text-sm font-semibold tracking-tight text-text">MAPA·CORTES</a>
-            <div class="flex items-center gap-4 font-mono text-[11px] uppercase tracking-widest text-text-muted">
+            <div class="flex flex-wrap items-center gap-4 font-mono text-[11px] uppercase tracking-widest text-text-muted">
                 <a href="{{ url('/') }}" class="transition hover:text-accent">Inicio</a>
                 <a href="{{ url('/mapa') }}" class="transition hover:text-accent">Mapa</a>
                 @auth

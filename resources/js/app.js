@@ -6,6 +6,7 @@ const formatter = new Intl.DateTimeFormat(undefined, {
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    timeZoneName: 'short',
 });
 
 document.querySelectorAll('time[datetime]').forEach((element) => {

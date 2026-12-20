@@ -51,7 +51,10 @@ class DesignSystemTest extends TestCase
         $this->withViewErrors(['email' => 'El correo es obligatorio.'])
             ->blade('<x-field name="email" label="Correo" />')
             ->assertSee('Correo')
-            ->assertSee('El correo es obligatorio.');
+            ->assertSee('El correo es obligatorio.')
+            ->assertSee('aria-invalid="true"', false)
+            ->assertSee('aria-describedby="email-error"', false)
+            ->assertSee('id="email-error"', false);
     }
 
     public function test_time_component_prints_utc_on_the_server(): void
@@ -65,6 +68,7 @@ class DesignSystemTest extends TestCase
     {
         $this->blade('<x-layouts.app title="Prueba"><p>hola</p></x-layouts.app>')
             ->assertSee('Prueba')
+            ->assertSee('lang="es"', false)
             ->assertSee('Inicio')
             ->assertSee('Mapa');
     }
