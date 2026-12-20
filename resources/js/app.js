@@ -1,6 +1,6 @@
 // El servidor imprime las fechas en UTC (<time datetime="...Z">) y acá se
 // reemplazan por el texto formateado en la zona horaria del navegador (Intl).
-const formatter = new Intl.DateTimeFormat(undefined, {
+const formatter = new Intl.DateTimeFormat('es', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',

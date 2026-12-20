@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class DesignSystemTest extends TestCase
@@ -62,9 +63,20 @@ class DesignSystemTest extends TestCase
 
     public function test_time_component_prints_utc_on_the_server(): void
     {
-        $this->blade('<x-time :value="$value" />', ['value' => now()])
-            ->assertSee('datetime=', false)
-            ->assertSee('UTC');
+        // 10:00 en -05:00 son las 15:00 UTC: si se quita ->utc() el test falla.
+        $value = Carbon::parse('2026-12-20 10:00:00', '-05:00');
+
+        $this->blade('<x-time :value="$value" />', ['value' => $value])
+            ->assertSee('datetime="2026-12-20T15:00:00Z"', false)
+            ->assertSee('15:00 UTC')
+            ->assertDontSee('10:00 UTC');
+    }
+
+    public function test_time_component_renders_a_dash_when_the_value_is_null(): void
+    {
+        $this->blade('<x-time :value="null" />')
+            ->assertSee('—')
+            ->assertDontSee('datetime=', false);
     }
 
     public function test_layout_renders_the_navigation(): void
