@@ -1,0 +1,73 @@
+name: mapa-cortes
+
+x-app: &app
+  image: mapa-app:local
+  build:
+    context: .
+    target: app
+  env_file: .env
+  volumes:
+    - app-key:/var/lib/app
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  app:
+    <<: *app
+    healthcheck:
+      test: ["CMD-SHELL", "php -r \"exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);\""]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  web:
+    image: mapa-web:local
+    build:
+      context: .
+      target: web
+    ports:
+      - "8080:80"
+    depends_on:
+      app:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    command: php artisan queue:work redis --sleep=1 --tries=3
+
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+
+  db:
+    image: postgis/postgis:17-3.7-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-mapa}
+      POSTGRES_USER: ${DB_USERNAME:-mapa}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${DB_USERNAME:-mapa} -d ${DB_DATABASE:-mapa}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  app-key:
+  db-data:
+  redis-data:

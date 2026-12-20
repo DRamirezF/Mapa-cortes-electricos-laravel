@@ -49,6 +49,7 @@ flowchart LR
 - `nginx` es otra imagen: sirve `public/` copiado desde la etapa de compilación (sin volúmenes que conserven assets viejos).
 - `app` no habla con la base hasta que su `healthcheck` está verde (`depends_on: condition: service_healthy`).
 - Postgres y Redis persisten en volúmenes con nombre.
+- El volumen `app-key` comparte la `APP_KEY` entre `app`, `worker` y `scheduler` cuando el entorno no la define.
 
 ## 3. Capas y flujo de una solicitud
 
@@ -175,7 +176,7 @@ El endpoint JSON devuelve solo: `id` público, `lat`, `lng`, `radius_m`, `starte
 **Contexto.** El enunciado permite starter kit oficial o Fortify y pide justificar.
 **Decisión.** Laravel Fortify (headless) para login, registro, logout y reseteo de contraseña; las vistas (Blade/Livewire) las escribimos nosotros.
 **Por qué.** El starter kit de Livewire ya usa Fortify por debajo, pero trae Flux UI, 2FA, ajustes de perfil y teams: mucho código ajeno que hay que explicar línea por línea y re-estilizar a los tokens del enunciado. Con Fortify solo, el backend de seguridad es el probado y la UI es la mínima que cumple las pautas visuales.
-**Sesiones.** Guard `web` por sesión, almacenadas en Redis. Fortify regenera la sesión al iniciar sesión; las cookies van `HttpOnly`, `SameSite=Lax` y `Secure` cuando `APP_URL` es HTTPS.
+**Sesiones.** Guard `web` por sesión, almacenadas en Redis. Fortify regenera la sesión al iniciar sesión; las cookies van `HttpOnly`, `SameSite=Lax` y `Secure` cuando `SESSION_SECURE_COOKIE=true` (en producción, detrás de HTTPS).
 **Consecuencias.** Hay que escribir las pantallas de auth y poner límites explícitos en login **y** registro (Fortify limita el login, no el registro por defecto).
 
 ### ADR 02 — Base de datos y consultas geográficas
@@ -252,7 +253,7 @@ WHERE status = 'active'
 
 ## 7. Consideraciones de seguridad
 
-- **CSRF** en todos los formularios (`@csrf` / middleware `VerifyCsrfToken`), incluida la página de error 419.
+- **CSRF:** el middleware `PreventRequestForgery` revisa el origen de la petición (`Sec-Fetch-Site`) y, si eso no alcanza, exige el token (`@csrf`) en todos los formularios. Un token inválido responde 419, con su página de error.
 - **Sesión:** regeneración al iniciar sesión (Fortify), cookies `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS.
 - **Livewire, estado modificable por el cliente:** los IDs viajan con `#[Locked]` y cada acción llama `$this->authorize()` con la Policy **antes** de tocar el modelo. Hay tests que manipulan el estado del componente y esperan 403.
 - **Autorización en el servidor para todas las acciones** (Livewire, POST y JSON), no solo en `mount()` ni en el middleware de la ruta.
