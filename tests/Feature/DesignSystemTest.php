@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Tests\TestCase;
 
 class DesignSystemTest extends TestCase
@@ -75,6 +76,28 @@ class DesignSystemTest extends TestCase
             ->assertSee('Mapa');
     }
 
+    public function test_layout_links_render_the_real_urls_for_a_guest(): void
+    {
+        $this->blade('<x-layouts.app title="Prueba"><p>hola</p></x-layouts.app>')
+            ->assertSee('href="'.url('/').'"', false)
+            ->assertSee('href="'.url('/mapa').'"', false)
+            ->assertSee('href="'.url('/login').'"', false)
+            ->assertSee('href="'.url('/register').'"', false)
+            ->assertSee('Entrar')
+            ->assertSee('Registro')
+            ->assertDontSee('Mis reportes')
+            ->assertDontSee('Salir');
+    }
+
+    public function test_layout_shows_the_private_links_for_an_authenticated_user(): void
+    {
+        $this->actingAs(User::factory()->make())
+            ->blade('<x-layouts.app title="Prueba"><p>hola</p></x-layouts.app>')
+            ->assertSee('Mis reportes')
+            ->assertSee('Salir')
+            ->assertDontSee('Registro');
+    }
+
     public function test_custom_404_page_renders(): void
     {
         $this->get('/esta-ruta-no-existe')
@@ -88,5 +111,14 @@ class DesignSystemTest extends TestCase
         $this->view('errors.419')->assertSee('La sesión expiró');
         $this->view('errors.429')->assertSee('Demasiadas solicitudes');
         $this->view('errors.500')->assertSee('Algo salió mal');
+    }
+
+    public function test_500_page_does_not_depend_on_the_session(): void
+    {
+        $this->actingAs(User::factory()->make())
+            ->view('errors.500')
+            ->assertSee('Algo salió mal')
+            ->assertDontSee('Salir')
+            ->assertDontSee('Entrar');
     }
 }
