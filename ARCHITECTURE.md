@@ -251,6 +251,13 @@ WHERE status = 'active'
 **Decisión.** ULID para los reportes.
 **Por qué.** Evita enumerar `/reports/1, /2, /3` y no revela el volumen de datos. Ordenable por tiempo, a diferencia de un UUID v4.
 
+### ADR 10 — Contraste del acento en el sistema de diseño
+
+**Contexto.** El enunciado fija `--color-accent: #E5484D` (§6.1) y a la vez pide el número de paso "monoespaciado pequeño en `--color-accent`" (§6.3) y "contraste suficiente" (línea 240). Medido: acento sobre blanco = 3.91:1, sobre accent-soft = 3.43:1; WCAG AA pide 4.5:1 para texto normal (3:1 solo para texto grande o elementos no textuales).
+**Decisión.** Se mantiene el valor exacto del enunciado. Donde el texto no tiene que ser acento se recombina la paleta: botón `#111` sobre acento (4.82), tag y error `#111` sobre accent-soft (16.53), enlaces `#111` (18.88), hover del botón en accent-soft con ring de acento (16.53). El número de paso queda en acento (3.91:1), documentado como limitación conocida.
+**Alternativas descartadas.** Agrandar el número (rompe "pequeño"); oscurecer el acento a `#D93A40` (4.54) o `#C73338` (5.30) (rompe el valor pedido); cambiar el color del número (rompe "en acento").
+**Consecuencias.** Es la única limitación de contraste del sistema. Está repetida en `app.css`, `DECISIONES.md` (D35) y `defensa/modulos/M07.md`.
+
 ## 7. Consideraciones de seguridad
 
 - **CSRF:** el middleware `PreventRequestForgery` revisa el origen de la petición (`Sec-Fetch-Site`) y, si eso no alcanza, exige el token (`@csrf`) en todos los formularios. Un token inválido responde 419, con su página de error.
@@ -281,7 +288,7 @@ Escenario: 100.000 usuarios activos durante un apagón en toda la ciudad.
 - [x] Diagrama de capas
 - [x] Modelo de datos (ERD e índices)
 - [x] Superficie HTTP
-- [x] ADR 01–09
+- [x] ADR 01–10
 - [x] Seguridad y escalabilidad
 - [x] Contraste con la sección 7.2 del enunciado (M00)
 - [ ] Tabla de rutas final y colección OpenAPI (M06/M11)

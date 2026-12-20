@@ -2,3 +2,35 @@
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+    /* Tokens de diseño del enunciado (6.1). Definidos UNA sola vez y reutilizados. */
+    --color-bg: #ffffff;
+    --color-grid: #f1f1f1;
+    --color-text: #111111;
+    --color-text-muted: #555555;
+    /* Valor del enunciado (6.1). Contraste medido: 3.91:1 sobre blanco y
+       3.43:1 sobre accent-soft. Cumple AA para texto grande (3:1) y para
+       componentes no textuales, pero NO para texto normal (4.5:1). Se mantiene
+       el valor pedido; el fallo va documentado como limitación conocida. */
+    --color-accent: #e5484d;
+    --color-accent-soft: #fdecec;
+    --color-border: #e4e4e4;
+    --color-surface: #f5f5f5;
+    --radius: 8px;
+}
+
+@layer base {
+    body {
+        color: var(--color-text);
+        background-color: var(--color-bg);
+        background-image:
+            linear-gradient(to right, var(--color-grid) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--color-grid) 1px, transparent 1px);
+        background-size: 24px 24px;
+    }
+}
