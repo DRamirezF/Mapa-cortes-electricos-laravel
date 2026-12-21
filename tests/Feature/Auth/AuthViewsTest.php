@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Auth;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class AuthViewsTest extends TestCase
+{
+    use AuthPayloads;
+    use RefreshDatabase;
+
+    public function test_login_form_is_well_formed(): void
+    {
+        $response = $this->get('/login');
+
+        $response->assertOk();
+        $response->assertSee('method="POST"', false);
+        $response->assertSee('action="'.route('login.store').'"', false);
+        $response->assertSee('novalidate', false);
+
+        $response->assertSee('for="email"', false);
+        $response->assertSee('id="email"', false);
+        $response->assertSee('name="email"', false);
+        $response->assertSee('type="email"', false);
+        $response->assertSee('autocomplete="username"', false);
+
+        $response->assertSee('for="password"', false);
+        $response->assertSee('id="password"', false);
+        $response->assertSee('name="password"', false);
+        $response->assertSee('type="password"', false);
+        $response->assertSee('autocomplete="current-password"', false);
+
+        $response->assertSee('<button type="submit"', false);
+
+        // D42: no "remember me" field nor checkbox.
+        $response->assertDontSee('name="remember"', false);
+        $response->assertDontSee('type="checkbox"', false);
+
+        $response->assertSee('href="'.route('register').'"', false);
+        $response->assertSee('Volver al inicio');
+    }
+
+    public function test_register_form_is_well_formed(): void
+    {
+        $response = $this->get('/register');
+
+        $response->assertOk();
+        $response->assertSee('method="POST"', false);
+        $response->assertSee('action="'.route('register.store').'"', false);
+        $response->assertSee('novalidate', false);
+
+        $response->assertSee('for="name"', false);
+        $response->assertSee('name="name"', false);
+
+        $response->assertSee('for="email"', false);
+        $response->assertSee('name="email"', false);
+        $response->assertSee('type="email"', false);
+        $response->assertSee('autocomplete="username"', false);
+
+        $response->assertSee('for="password"', false);
+        $response->assertSee('name="password"', false);
+        $response->assertSee('for="password_confirmation"', false);
+        $response->assertSee('name="password_confirmation"', false);
+
+        // Both password fields ask the browser not to autofill an old one.
+        $this->assertSame(2, substr_count((string) $response->getContent(), 'autocomplete="new-password"'));
+        $this->assertSame(2, substr_count((string) $response->getContent(), 'type="password"'));
+
+        $response->assertSee('<button type="submit"', false);
+        $response->assertSee('href="'.route('login').'"', false);
+        $response->assertSee('Volver al inicio');
+    }
+
+    public function test_inline_errors_keep_old_input_and_never_reflect_password(): void
+    {
+        $response = $this->from('/register')
+            ->followingRedirects()
+            ->post('/register', $this->validRegistration([
+                'name' => 'Ana Pérez',
+                'email' => 'ana@example.com',
+                'password' => 'Secreta123',
+                'password_confirmation' => 'Distinta123',
+            ]));
+
+        $response->assertOk();
+        $response->assertSee('La confirmación del campo contraseña no coincide.');
+        $response->assertSee('value="Ana Pérez"', false);
+        $response->assertSee('value="ana@example.com"', false);
+        $response->assertDontSee('Secreta123');
+    }
+
+    #[DataProvider('authPages')]
+    public function test_forms_carry_csrf_token_and_expose_no_client_state(string $path): void
+    {
+        $html = (string) $this->get($path)->assertOk()->getContent();
+
+        preg_match_all('/<input[^>]*type="hidden"[^>]*>/', $html, $hiddenInputs);
+        $this->assertCount(1, $hiddenInputs[0], 'The CSRF token must be the only hidden input.');
+        $this->assertStringContainsString('name="_token"', $hiddenInputs[0][0]);
+
+        preg_match_all('/<form\b[^>]*>(.*?)<\/form>/s', $html, $forms);
+        $this->assertCount(1, $forms[1]);
+        $this->assertStringContainsString('name="_token"', $forms[1][0]);
+
+        $this->assertStringNotContainsString('wire:snapshot', $html);
+        $this->assertStringNotContainsString('wire:id', $html);
+    }
+
+    /**
+     * A non-text value (email[]=x, name[]=x) is flashed back as an array, and a
+     * view that echoed it blindly would answer 500 instead of showing the form.
+     */
+    #[DataProvider('arrayOldInputs')]
+    public function test_views_tolerate_array_old_input(string $path, array $payload, ?string $keptValue): void
+    {
+        $response = $this->from($path)->followingRedirects()->post($path, $payload);
+
+        $response->assertOk();
+        $response->assertSee('value=""', false);
+
+        if ($keptValue !== null) {
+            $response->assertSee($keptValue, false);
+        }
+    }
+
+    public static function arrayOldInputs(): array
+    {
+        $registration = [
+            'name' => 'Ana Pérez',
+            'email' => 'ana@example.com',
+            'password' => 'Secreta123',
+            'password_confirmation' => 'Secreta123',
+        ];
+
+        return [
+            'login: email is an array' => [
+                '/login',
+                ['email' => ['x'], 'password' => 'Secreta123'],
+                null,
+            ],
+            'register: name is an array' => [
+                '/register',
+                ['name' => ['x']] + $registration,
+                'value="ana@example.com"',
+            ],
+            'register: email is an array' => [
+                '/register',
+                ['email' => ['x']] + $registration,
+                'value="Ana Pérez"',
+            ],
+        ];
+    }
+
+    public function test_page_titles_follow_the_site_name_format(): void
+    {
+        $site = config('app.name');
+
+        $this->get('/')->assertOk()->assertSee('<title>'.$site.'</title>', false);
+        $this->get('/login')->assertOk()->assertSee('<title>Iniciar sesión · '.$site.'</title>', false);
+        $this->get('/register')->assertOk()->assertSee('<title>Crear cuenta · '.$site.'</title>', false);
+        $this->view('errors.419')->assertSee('<title>Sesión expirada · '.$site.'</title>', false);
+    }
+
+    public static function authPages(): array
+    {
+        return [
+            'login' => ['/login'],
+            'register' => ['/register'],
+        ];
+    }
+}

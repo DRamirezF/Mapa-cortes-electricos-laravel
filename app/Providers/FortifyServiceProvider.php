@@ -20,5 +20,9 @@ class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Fortify::createUsersUsing(CreateNewUser::class);
+
+        // Fortify's GET routes render these instead of the package views.
+        Fortify::loginView('auth.login');
+        Fortify::registerView('auth.register');
     }
 }

@@ -1,0 +1,22 @@
+<x-layouts.app title="Crear cuenta" :nav="false">
+    <x-card class="mx-auto w-full max-w-md">
+        <h1 class="text-2xl font-semibold tracking-tight text-text">Crear cuenta</h1>
+        <p class="mt-1 text-sm text-text-muted">Regístrate para reportar cortes eléctricos.</p>
+
+        <form method="POST" action="{{ route('register.store') }}" novalidate class="mt-6 flex flex-col gap-4">
+            @csrf
+            <x-field name="name" label="Nombre" autocomplete="name" :value="is_string(old('name')) ? old('name') : ''" />
+            <x-field name="email" label="Correo electrónico" type="email" autocomplete="username" :value="is_string(old('email')) ? old('email') : ''" />
+            <x-field name="password" label="Contraseña" type="password" autocomplete="new-password" />
+            <x-field name="password_confirmation" label="Confirmar contraseña" type="password" autocomplete="new-password" />
+
+            <x-button type="submit" class="w-full">Crear cuenta</x-button>
+        </form>
+
+        <p class="mt-6 text-sm text-text-muted">
+            ¿Ya tienes cuenta?
+            <a href="{{ route('login') }}" class="text-text underline underline-offset-4">Inicia sesión</a>
+        </p>
+        <a href="{{ url('/') }}" class="mt-4 inline-block font-mono text-[11px] uppercase tracking-widest text-text-muted underline underline-offset-4">Volver al inicio</a>
+    </x-card>
+</x-layouts.app>
