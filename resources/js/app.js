@@ -9,8 +9,9 @@ const formatter = new Intl.DateTimeFormat('es', {
     timeZoneName: 'short',
 });
 
-// Formularios con envío deshabilitado hasta que todos sus campos tengan valor.
-// Es una mejora progresiva: sin JS el botón sigue activo y el servidor valida.
+// Formularios con envío deshabilitado hasta que todos sus campos sean válidos,
+// con el error de cada campo visible en cuanto se toca. Es una mejora
+// progresiva: sin JS el botón sigue activo y el servidor valida.
 document.querySelectorAll('[data-required-form]').forEach((form) => {
     const button = form.querySelector('button[type="submit"]');
     const fields = Array.from(form.querySelectorAll('input:not([type="hidden"])'));
@@ -19,16 +20,91 @@ document.querySelectorAll('[data-required-form]').forEach((form) => {
         return;
     }
 
-    const update = () => {
-        button.disabled = fields.some((field) => field.value.trim() === '');
+    const password = form.querySelector('[name="password"]');
+    const confirmation = form.querySelector('[name="password_confirmation"]');
+    const touched = new Set();
+
+    const requiredMessages = {
+        name: 'El nombre es obligatorio.',
+        email: 'El correo electrónico es obligatorio.',
+        password: 'La contraseña es obligatoria.',
+        password_confirmation: 'La confirmación de la contraseña es obligatoria.',
+    };
+
+    // El navegador ya conoce las reglas (required, type, minlength): se lee su
+    // veredicto en vez de repetirlas.
+    const messageFor = (field) => {
+        if (field.validity.valueMissing) {
+            return requiredMessages[field.name] ?? '';
+        }
+
+        if (field.validity.typeMismatch) {
+            return 'El correo electrónico no es válido.';
+        }
+
+        if (field.validity.tooShort) {
+            return 'La contraseña debe tener al menos 8 caracteres.';
+        }
+
+        if (field.validity.customError) {
+            return 'Las contraseñas no coinciden.';
+        }
+
+        return '';
+    };
+
+    // La confirmación no tiene una regla nativa que la compare con la
+    // contraseña: se le pasa el veredicto con setCustomValidity, también cada
+    // vez que cambia la contraseña.
+    const syncConfirmation = () => {
+        if (password && confirmation) {
+            confirmation.setCustomValidity(confirmation.value !== password.value ? 'Las contraseñas no coinciden.' : '');
+        }
+    };
+
+    const showError = (field) => {
+        const container = form.querySelector(`[data-client-error="${field.name}"]`);
+
+        if (! container) {
+            return;
+        }
+
+        const message = messageFor(field);
+        const serverError = form.querySelector(`#${field.name}-error`);
+
+        container.textContent = message;
+        container.hidden = message === '';
+
+        if (message !== '') {
+            field.setAttribute('aria-invalid', 'true');
+            field.setAttribute('aria-describedby', container.id);
+        } else if (serverError) {
+            field.setAttribute('aria-invalid', 'true');
+            field.setAttribute('aria-describedby', serverError.id);
+        } else {
+            field.removeAttribute('aria-invalid');
+            field.removeAttribute('aria-describedby');
+        }
+    };
+
+    const refresh = () => {
+        syncConfirmation();
+
+        touched.forEach((field) => showError(field));
+
+        button.disabled = ! form.checkValidity();
     };
 
     fields.forEach((field) => {
-        field.addEventListener('input', update);
-        field.addEventListener('change', update);
+        field.addEventListener('blur', () => {
+            touched.add(field);
+            refresh();
+        });
+        field.addEventListener('input', refresh);
+        field.addEventListener('change', refresh);
     });
 
-    update();
+    refresh();
 });
 
 // Botones "Mostrar/Ocultar" de los campos de contraseña: alternan el tipo del

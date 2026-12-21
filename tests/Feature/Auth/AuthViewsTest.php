@@ -79,6 +79,51 @@ class AuthViewsTest extends TestCase
         $response->assertSee('Volver al inicio');
     }
 
+    /**
+     * El formulario de registro declara las reglas que el navegador puede
+     * comprobar solo (required, type, minlength) y un contenedor de error de
+     * cliente por campo, oculto por defecto. El botón NO lleva disabled en el
+     * HTML: desactivarlo es una mejora progresiva de JS.
+     */
+    public function test_register_form_declares_client_side_validation(): void
+    {
+        $html = (string) $this->get('/register')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/<form\b[^>]*\bdata-required-form\b[^>]*>/', $html);
+
+        $inputs = [];
+
+        preg_match_all('/<input\b[^>]*>/', $html, $tags);
+
+        foreach ($tags[0] as $tag) {
+            if (preg_match('/\bname="([^"]+)"/', $tag, $name)) {
+                $inputs[$name[1]] = $tag;
+            }
+        }
+
+        foreach (['name', 'email', 'password', 'password_confirmation'] as $field) {
+            $this->assertArrayHasKey($field, $inputs, "Falta el campo [{$field}].");
+            $this->assertMatchesRegularExpression('/\brequired\b/', $inputs[$field], "El campo [{$field}] debe ser obligatorio.");
+
+            preg_match('/<p\b[^>]*\bdata-client-error="'.$field.'"[^>]*>/', $html, $container);
+
+            $this->assertNotEmpty($container, "Falta el contenedor de error de cliente de [{$field}].");
+            $this->assertMatchesRegularExpression('/\bhidden\b/', $container[0], "El error de cliente de [{$field}] debe empezar oculto.");
+        }
+
+        $this->assertMatchesRegularExpression('/\btype="email"/', $inputs['email']);
+
+        foreach (['password', 'password_confirmation'] as $field) {
+            $this->assertMatchesRegularExpression('/\bminlength="8"/', $inputs[$field]);
+        }
+
+        preg_match('/<button\b[^>]*\btype="submit"[^>]*>/', $html, $button);
+
+        $this->assertNotEmpty($button);
+        // El atributo disabled, no las variantes de clase "disabled:*".
+        $this->assertDoesNotMatchRegularExpression('/\sdisabled(?!:)/', $button[0], 'El botón debe venir activo en el HTML.');
+    }
+
     public function test_inline_errors_keep_old_input_and_never_reflect_password(): void
     {
         $response = $this->from('/register')
