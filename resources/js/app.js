@@ -136,7 +136,8 @@ document.querySelectorAll('time[datetime]').forEach((element) => {
 });
 
 // Menú móvil: el botón hamburguesa muestra u oculta los enlaces del nav.
-// aria-expanded guarda el estado y Escape cierra devolviendo el foco.
+// aria-expanded guarda el estado; Escape cierra devolviendo el foco, un clic
+// fuera del header lo cierra sin moverlo y al pasar a escritorio se cierra.
 const navToggle = document.getElementById('nav-toggle');
 const mainNav = document.getElementById('main-nav');
 
@@ -145,6 +146,10 @@ if (navToggle && mainNav) {
         mainNav.classList.toggle('hidden', ! open);
         navToggle.setAttribute('aria-expanded', String(open));
         navToggle.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+        navToggle.textContent = open ? '✕' : '☰';
+        navToggle.classList.toggle('bg-accent-soft', open);
+        navToggle.classList.toggle('text-accent', open);
+        navToggle.classList.toggle('text-text', ! open);
     };
 
     navToggle.addEventListener('click', () => {
@@ -155,6 +160,23 @@ if (navToggle && mainNav) {
         if (event.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') {
             setNavOpen(false);
             navToggle.focus();
+        }
+    });
+
+    // El clic en el propio botón no cierra y reabre: el toggle ya lo maneja.
+    document.addEventListener('click', (event) => {
+        if (navToggle.getAttribute('aria-expanded') === 'true' && ! event.target.closest('header')) {
+            setNavOpen(false);
+        }
+    });
+
+    // En escritorio el panel se ve siempre; cerrarlo al entrar deja el móvil
+    // cerrado cuando se vuelve a achicar la ventana.
+    const desktop = window.matchMedia('(min-width: 768px)');
+
+    desktop.addEventListener('change', (event) => {
+        if (event.matches) {
+            setNavOpen(false);
         }
     });
 }

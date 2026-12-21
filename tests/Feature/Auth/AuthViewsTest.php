@@ -344,7 +344,9 @@ class AuthViewsTest extends TestCase
     {
         $nav = $this->navHtml('/');
 
-        $this->assertStringContainsString('<span aria-hidden="true" class="h-3 w-px bg-border"></span>', $nav);
+        // En móvil el separador es horizontal (los enlaces se apilan);
+        // desde md vuelve a ser la barra vertical entre ambos enlaces.
+        $this->assertStringContainsString('<span aria-hidden="true" class="h-px w-full bg-border md:h-3 md:w-px"></span>', $nav);
     }
 
     public function test_guest_nav_styles_crear_cuenta_as_a_soft_accent_action(): void
@@ -353,6 +355,10 @@ class AuthViewsTest extends TestCase
 
         $this->assertStringContainsString('bg-accent-soft', $link);
         $this->assertStringContainsString('border-accent', $link);
+        // En móvil la pastilla ocupa el ancho del panel; en escritorio, su contenido.
+        $this->assertStringContainsString('w-full', $link);
+        $this->assertStringContainsString('justify-center', $link);
+        $this->assertStringContainsString('md:w-auto', $link);
     }
 
     /**
@@ -375,6 +381,42 @@ class AuthViewsTest extends TestCase
         preg_match('/<div\b[^>]*\bid="main-nav"[^>]*>/', $html, $panel);
 
         $this->assertNotEmpty($panel, 'Falta el panel [main-nav] con los enlaces del nav.');
+    }
+
+    /**
+     * El panel móvil se superpone al contenido: el header lo ancla (relative)
+     * y el panel sale del flujo (absolute top-full), así abrirlo no empuja la
+     * página; desde md vuelve al flujo (md:static). Cada enlace mide 44 px de
+     * alto táctil (py-3) en móvil y vuelve a su alto compacto en escritorio.
+     */
+    public function test_mobile_nav_panel_overlays_the_content_with_touch_friendly_links(): void
+    {
+        $html = (string) $this->get('/')->assertOk()->getContent();
+
+        preg_match('/<header\b[^>]*>/', $html, $header);
+
+        $this->assertNotEmpty($header, 'Falta el header del layout.');
+        $this->assertMatchesRegularExpression('/\brelative\b/', $header[0], 'El header debe anclar el panel superpuesto.');
+
+        preg_match('/<div\b[^>]*\bid="main-nav"[^>]*>/', $html, $panel);
+
+        $this->assertNotEmpty($panel, 'Falta el panel [main-nav] con los enlaces del nav.');
+        $this->assertMatchesRegularExpression('/\bmd:flex\b/', $panel[0], 'En escritorio el panel debe mostrarse siempre.');
+        $this->assertMatchesRegularExpression('/\babsolute\b/', $panel[0], 'En móvil el panel debe superponerse, no empujar el contenido.');
+        $this->assertMatchesRegularExpression('/\btop-full\b/', $panel[0], 'El panel debe colgar del borde inferior del header.');
+
+        foreach (['Inicio', 'Mapa', 'Iniciar sesión'] as $text) {
+            $link = $this->navLink($html, $text);
+
+            $this->assertMatchesRegularExpression('/\bpy-3\b/', $link, "El enlace [{$text}] no tiene altura táctil en móvil.");
+            $this->assertMatchesRegularExpression('/\bmd:py-0\b/', $link, "El enlace [{$text}] debe volver a su alto compacto en escritorio.");
+        }
+
+        // La pastilla conserva su padding de escritorio (py-1), no el py-0 de los enlaces.
+        $pill = $this->navLink($html, 'Crear cuenta');
+
+        $this->assertMatchesRegularExpression('/\bpy-3\b/', $pill, 'La pastilla [Crear cuenta] no tiene altura táctil en móvil.');
+        $this->assertMatchesRegularExpression('/\bmd:w-auto\b/', $pill, 'La pastilla debe encogerse a su contenido en escritorio.');
     }
 
     public function test_invalid_registration_announces_the_email_error(): void
