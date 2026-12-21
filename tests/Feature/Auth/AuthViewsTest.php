@@ -277,7 +277,9 @@ class AuthViewsTest extends TestCase
 
         $login->assertOk();
         $login->assertSee('data-password-toggle="password"', false);
-        $login->assertSee('Mínimo 8 caracteres', false);
+        // El login no valida la longitud (cuentas viejas podrían tener claves cortas):
+        // no debe mostrar una regla que no aplica.
+        $login->assertDontSee('Mínimo 8 caracteres', false);
 
         $register = $this->get('/register');
 

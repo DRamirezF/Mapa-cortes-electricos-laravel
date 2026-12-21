@@ -14,8 +14,7 @@
                     <x-field name="password" label="Contraseña" type="password" autocomplete="current-password" required />
                     <p id="password-client-error" data-client-error="password" hidden class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text"></p>
                 </div>
-                <div class="flex items-center justify-between gap-3">
-                    <p class="text-xs text-text-muted">Mínimo 8 caracteres.</p>
+                <div class="flex justify-end">
                     <button type="button" data-password-toggle="password" aria-pressed="false" class="font-mono text-[11px] uppercase tracking-widest text-text-muted underline-offset-4 hover:underline focus-visible:underline">Mostrar</button>
                 </div>
             </div>
