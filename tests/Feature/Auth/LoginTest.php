@@ -31,7 +31,7 @@ class LoginTest extends TestCase
             $this->from('/login')
                 ->post('/login', ['email' => $email, 'password' => 'incorrecta'])
                 ->assertRedirect('/login')
-                ->assertSessionHasErrors(['email' => 'Las credenciales no coinciden con nuestros registros.'])
+                ->assertSessionHasErrors(['email' => 'Usuario o contraseña incorrectos.'])
                 ->assertSessionDoesntHaveErrors(['password']);
 
             $this->assertGuest();

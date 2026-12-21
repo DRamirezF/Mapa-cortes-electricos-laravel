@@ -25,9 +25,16 @@ class ThrottleTest extends TestCase
                 ->assertSessionHasErrors('email');
         }
 
-        $this->post('/login', ['email' => 'user6@example.com', 'password' => 'incorrecta'])
+        $response = $this->post('/login', ['email' => 'user6@example.com', 'password' => 'incorrecta'])
             ->assertStatus(429)
+            ->assertHeader('Retry-After')
             ->assertSee('Demasiadas solicitudes');
+
+        // La página dice cuántos segundos faltan, tomados de la cabecera Retry-After.
+        $this->assertStringContainsString(
+            'Espera '.$response->headers->get('Retry-After').' segundos',
+            (string) $response->getContent(),
+        );
     }
 
     public function test_login_sixth_valid_attempt_is_blocked(): void
