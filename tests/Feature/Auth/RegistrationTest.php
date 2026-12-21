@@ -28,6 +28,31 @@ class RegistrationTest extends TestCase
         $this->assertTrue(Hash::check('Secreta123', $user->password));
     }
 
+    public function test_rejects_non_string_email(): void
+    {
+        $this->from('/register')
+            ->post('/register', $this->validRegistration(['email' => ['a@example.com']]))
+            ->assertRedirect('/register')
+            ->assertSessionHasErrors(['email' => 'El campo correo electrónico debe ser texto.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_rejects_registration_without_email(): void
+    {
+        $payload = $this->validRegistration();
+        unset($payload['email']);
+
+        $this->from('/register')
+            ->post('/register', $payload)
+            ->assertRedirect('/register')
+            ->assertSessionHasErrors(['email' => 'El campo correo electrónico es obligatorio.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, User::count());
+    }
+
     #[DataProvider('invalidRegistrations')]
     public function test_rejects_invalid_registration(array $overrides, array $expectedErrors): void
     {
