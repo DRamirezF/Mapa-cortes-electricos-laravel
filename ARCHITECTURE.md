@@ -243,11 +243,12 @@ WHERE status = 'active'
 
 ### ADR 06 — Frontend: componentes Livewire, estado y adaptador del mapa
 
-**Decisión.** Componentes Livewire basados en clases + Form Objects; layouts y componentes Blade reutilizables; Alpine para el estado efímero del mapa.
+**Decisión.** Componentes Livewire basados en clases + Form Objects; layouts y componentes Blade reutilizables; el estado efímero vive en el cliente (adaptador del mapa; Alpine en el formulario).
 **Dónde vive el estado.**
 - **Livewire:** el formulario y la persistencia (campos validados, envío a la Action).
-- **Alpine:** el estado efímero del mapa (posición del marcador, radio de vista previa). La vista previa del radio se actualiza en el cliente, sin ida y vuelta al servidor.
-- **Al guardar:** Alpine sincroniza con el Form Object de Livewire (`$wire`), que valida y persiste.
+- **Adaptador del mapa (sin `Alpine.data`, D82):** el estado efímero del mapa (posición del marcador, radio de vista previa) vive en la instancia JS del adaptador. La vista previa del radio se actualiza en el cliente, sin ida y vuelta al servidor.
+- **Alpine:** el estado efímero del formulario (M09).
+- **Al guardar:** el formulario sincroniza con el Form Object de Livewire (`$wire`), que valida y persiste.
 **Estabilidad ante re-render.** El contenedor del mapa usa `wire:ignore`; el adaptador se inicializa de forma idempotente y expone `destroy()`. La comunicación adaptador↔Livewire es explícita: eventos del adaptador (`map:point-selected`, `map:radius-changed`) y propiedades enlazadas, documentadas en el propio componente.
 **Por qué no `wire:model.live` en el radio.** Cada movimiento del slider haría una petición y rompería el requisito de vista previa inmediata sin servidor.
 

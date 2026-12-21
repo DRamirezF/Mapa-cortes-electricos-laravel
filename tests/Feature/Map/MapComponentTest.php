@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Map;
+
+use Illuminate\Support\Facades\Route;
+use Illuminate\View\ViewException;
+use InvalidArgumentException;
+use Tests\TestCase;
+
+class MapComponentTest extends TestCase
+{
+    /** MAP-01: el contenedor queda aislado del morph y expuesto al boot JS. */
+    public function test_map_component_renders_an_isolated_container(): void
+    {
+        $html = (string) $this->blade('<x-map />');
+
+        $this->assertStringContainsString('wire:ignore', $html);
+        $this->assertStringContainsString('data-map="public"', $html);
+        $this->assertStringContainsString('rounded-[var(--radius)]', $html);
+        $this->assertStringContainsString('border border-border', $html);
+    }
+
+    /** MAP-02: la config llega completa y parseable al navegador. */
+    public function test_map_config_payload_is_decodable_and_contains_the_expected_keys(): void
+    {
+        $config = $this->mapConfig((string) $this->blade('<x-map />'));
+
+        $this->assertSame(config('map.tile_url'), $config['tileUrl']);
+        $this->assertSame(config('map.attribution'), $config['attribution']);
+        $this->assertSame(config('map.poll_interval'), $config['interval']);
+        $this->assertSame(config('map.default_zoom'), $config['zoom']);
+        $this->assertSame([config('map.default_lat'), config('map.default_lng')], $config['center']);
+    }
+
+    /** MAP-03: los valores salen de config(), no hay literales de teselas en la vista. */
+    public function test_map_config_values_come_from_configuration(): void
+    {
+        $defaultHtml = (string) $this->blade('<x-map />');
+
+        config(['map.tile_url' => 'https://example.test/{z}/{x}/{y}.png']);
+
+        $configuredHtml = (string) $this->blade('<x-map />');
+
+        $this->assertNotSame($defaultHtml, $configuredHtml);
+        $this->assertSame(
+            'https://example.test/{z}/{x}/{y}.png',
+            $this->mapConfig($configuredHtml)['tileUrl'],
+        );
+
+        $source = (string) file_get_contents(resource_path('views/components/map.blade.php'));
+
+        $this->assertStringNotContainsString('tile.openstreetmap.org', $source);
+    }
+
+    /** MAP-04: el payload se escapa antes de inyectarlo en el HTML. */
+    public function test_map_config_payload_is_escaped_when_injected_into_html(): void
+    {
+        config(['map.attribution' => '</script><script>alert(1)</script>']);
+
+        $html = (string) $this->blade('<x-map />');
+
+        $this->assertStringNotContainsString('</script>', $html);
+        $this->assertStringContainsString('alert(1)', $html);
+        $this->assertSame(
+            '</script><script>alert(1)</script>',
+            $this->mapConfig($html)['attribution'],
+        );
+    }
+
+    /** MAP-05: el endpoint público viene de la ruta, del prop o de ninguno. */
+    public function test_public_mode_resolves_the_endpoint_from_the_route_or_the_prop(): void
+    {
+        $this->assertNull($this->mapConfig((string) $this->blade('<x-map />'))['endpoint']);
+
+        Route::get('/api/v1/outages', fn () => [])->name('api.v1.outages.index');
+        Route::getRoutes()->refreshNameLookups();
+
+        $this->assertSame(
+            route('api.v1.outages.index'),
+            $this->mapConfig((string) $this->blade('<x-map />'))['endpoint'],
+        );
+        $this->assertSame(
+            'https://example.test/custom-endpoint',
+            $this->mapConfig((string) $this->blade('<x-map endpoint="https://example.test/custom-endpoint" />'))['endpoint'],
+        );
+    }
+
+    /** MAP-06: el modo picker no arrastra endpoint ni datos de usuario. */
+    public function test_picker_mode_omits_the_endpoint_and_user_data(): void
+    {
+        $html = (string) $this->blade('<x-map mode="picker" />');
+        $config = $this->mapConfig($html);
+
+        $this->assertArrayNotHasKey('endpoint', $config);
+        $this->assertArrayNotHasKey('user_id', $config);
+        $this->assertArrayNotHasKey('email', $config);
+        $this->assertArrayNotHasKey('name', $config);
+        $this->assertStringNotContainsString('user_id', $html);
+    }
+
+    /** MAP-07: el HTML renderizado no filtra PII. */
+    public function test_map_html_does_not_leak_personal_data(): void
+    {
+        $html = (string) $this->blade('<x-map />');
+
+        $this->assertStringNotContainsString('user_id', $html);
+        $this->assertStringNotContainsString('@example.com', $html);
+        $this->assertStringNotContainsString('password', $html);
+    }
+
+    /** MAP-08: un modo desconocido falla cerrado. */
+    public function test_map_component_rejects_an_unknown_mode(): void
+    {
+        try {
+            $this->blade('<x-map mode="bogus" />');
+            $this->fail('The map component accepted an unknown mode.');
+        } catch (ViewException $exception) {
+            // Blade envuelve la excepción original en una ViewException por cada
+            // vista que atraviesa; la causa raíz es la que define el contrato.
+            $root = $exception;
+
+            while ($root->getPrevious() !== null) {
+                $root = $root->getPrevious();
+            }
+
+            $this->assertInstanceOf(InvalidArgumentException::class, $root);
+            $this->assertStringContainsString('Modo de mapa inválido: bogus', $root->getMessage());
+        }
+    }
+
+    /** MAP-09: la altura se controla por clase Tailwind, nunca por style inline. */
+    public function test_map_component_merges_height_classes_without_inline_style(): void
+    {
+        $html = (string) $this->blade('<x-map class="h-96" />');
+
+        $this->assertStringContainsString('h-96', $html);
+        $this->assertStringContainsString('relative w-full min-h-64', $html);
+        $this->assertStringNotContainsString('style="height', $html);
+    }
+
+    /** MAP-10: la vista no inserta HTML crudo ni scripts inline. */
+    public function test_map_view_has_no_raw_html_output_or_inline_scripts(): void
+    {
+        $source = (string) file_get_contents(resource_path('views/components/map.blade.php'));
+
+        $this->assertStringNotContainsString('{!!', $source);
+        $this->assertStringNotContainsString('<script', $source);
+    }
+
+    /**
+     * Extrae y decodifica el atributo data-map-config del HTML renderizado.
+     *
+     * @return array<string, mixed>
+     */
+    private function mapConfig(string $html): array
+    {
+        $this->assertSame(1, preg_match('/data-map-config="([^"]+)"/', $html, $matches));
+
+        // El navegador decodifica las entidades al leer dataset; acá se imita.
+        $payload = html_entity_decode($matches[1]);
+
+        return json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
+    }
+}

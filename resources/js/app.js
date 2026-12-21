@@ -1,3 +1,5 @@
+import { createOutageMap, destroyMap } from './map/outage-map';
+
 // El servidor imprime las fechas en UTC (<time datetime="...Z">) y aquí se
 // reemplazan por el texto formateado en la zona horaria del navegador (Intl).
 const formatter = new Intl.DateTimeFormat('es', {
@@ -276,3 +278,26 @@ document.querySelectorAll('[data-countdown]').forEach((element) => {
         window.setTimeout(() => window.location.assign(target), 1000);
     }, 1000);
 });
+
+// M08: arranque del mapa. El adaptador (resources/js/map/outage-map.js) es el
+// único que conoce Leaflet; acá solo se instancia por contenedor. La
+// inicialización es idempotente (WeakMap), así que repetirla no duplica mapas.
+function bootMaps() {
+    document.querySelectorAll('[data-map]').forEach((element) => {
+        createOutageMap(element, {
+            mode: element.dataset.map,
+            ...JSON.parse(element.dataset.mapConfig ?? '{}'),
+        });
+    });
+}
+
+// Con Livewire (M09) `livewire:navigated` también corre en la carga inicial;
+// hoy, sin Livewire instalado, el arranque es la llamada directa. El WeakMap
+// evita duplicados en todos los casos.
+document.addEventListener('livewire:navigating', () => {
+    document.querySelectorAll('[data-map]').forEach(destroyMap);
+});
+
+document.addEventListener('livewire:navigated', bootMaps);
+
+bootMaps();
