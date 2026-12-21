@@ -323,12 +323,12 @@ class AuthViewsTest extends TestCase
         $this->assertStringNotContainsString('aria-current', $this->navLogo($nav));
     }
 
-    public function test_home_marks_the_logo_as_the_current_link_and_drops_inicio(): void
+    public function test_home_marks_the_inicio_link_as_the_current_link(): void
     {
         $nav = $this->navHtml('/');
 
-        $this->assertDoesNotMatchRegularExpression('/<a\b[^>]*>\s*Inicio\s*<\/a>/u', $nav);
-        $this->assertStringContainsString('aria-current="page"', $this->navLogo($nav));
+        $this->assertStringContainsString('aria-current="page"', $this->navLink($nav, 'Inicio'));
+        $this->assertStringNotContainsString('aria-current', $this->navLogo($nav));
     }
 
     public function test_login_submit_button_says_iniciar_sesion(): void

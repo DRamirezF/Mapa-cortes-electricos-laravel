@@ -13,11 +13,12 @@
     @if ($nav)
         <header class="border-b border-border bg-bg">
             <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <a href="{{ url('/') }}" @if (request()->routeIs('home')) aria-current="page" @endif class="font-mono text-sm font-semibold tracking-tight text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">MAPA·CORTES</a>
+                <a href="{{ url('/') }}" class="font-mono text-sm font-semibold tracking-tight text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">MAPA·CORTES</a>
                 @php
                     $link = 'hover:text-text hover:font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
                 @endphp
                 <div class="flex flex-wrap items-center gap-6 font-mono text-[11px] uppercase tracking-widest text-text-muted">
+                    <a href="{{ url('/') }}" @if (request()->routeIs('home')) aria-current="page" @endif class="{{ $link }}">Inicio</a>
                     <a href="{{ url('/mapa') }}" @if (request()->routeIs('outages.map')) aria-current="page" @endif class="{{ $link }}">Mapa</a>
                     @auth
                         <div class="flex flex-wrap items-center gap-6">
