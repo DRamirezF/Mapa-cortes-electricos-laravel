@@ -15,8 +15,8 @@
 
         <p class="mt-6 text-center text-sm text-text-muted">
             ¿Ya tienes cuenta?
-            <a href="{{ route('login') }}" class="mt-1 block text-text underline underline-offset-4">Inicia sesión</a>
+            <a href="{{ route('login') }}" class="mt-1 block text-text underline-offset-4 hover:underline focus-visible:underline">Inicia sesión</a>
         </p>
-        <a href="{{ url('/') }}" class="mt-8 block text-center font-mono text-[11px] uppercase tracking-widest text-text-muted underline underline-offset-4">Volver al inicio</a>
+        <a href="{{ url('/') }}" class="mt-8 block text-center font-mono text-[11px] uppercase tracking-widest text-text-muted underline-offset-4 hover:underline focus-visible:underline">Volver al inicio</a>
     </x-card>
 </x-layouts.app>

@@ -4,7 +4,7 @@
             <span class="font-mono text-xs uppercase tracking-widest text-text-muted">Error 419</span>
             <h1 class="text-3xl font-semibold tracking-tight text-text">La sesión expiró</h1>
             <p class="max-w-md text-sm text-text-muted">Vuelve a cargar la página e inténtalo de nuevo.</p>
-            <a href="{{ url('/') }}" class="mt-4 font-mono text-xs uppercase tracking-widest text-text underline underline-offset-4">Volver al inicio</a>
+            <a href="{{ url('/') }}" class="mt-4 font-mono text-xs uppercase tracking-widest text-text underline-offset-4 hover:underline focus-visible:underline">Volver al inicio</a>
         </div>
     </x-window>
 </x-layouts.app>
