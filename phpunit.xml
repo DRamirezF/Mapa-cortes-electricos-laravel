@@ -21,6 +21,7 @@
         <!-- <server> y no <env>: los contenedores ya traen estas variables en
              $_SERVER, que Laravel lee primero, y <env> no lo modifica. -->
         <server name="APP_ENV" value="testing"/>
+        <server name="APP_LOCALE" value="es"/>
         <server name="APP_MAINTENANCE_DRIVER" value="file"/>
         <server name="BCRYPT_ROUNDS" value="4"/>
         <server name="BROADCAST_CONNECTION" value="null"/>
