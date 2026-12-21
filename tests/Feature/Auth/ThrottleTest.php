@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Auth;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ThrottleTest extends TestCase
+{
+    use AuthPayloads;
+    use RefreshDatabase;
+
+    private const MAX_ATTEMPTS = 5;
+
+    public function test_login_sixth_attempt_is_429(): void
+    {
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+            // A different email each time: the counter is keyed by IP, not email (D61).
+            $this->from('/login')
+                ->post('/login', ['email' => "user{$attempt}@example.com", 'password' => 'incorrecta'])
+                ->assertRedirect('/login')
+                ->assertSessionHasErrors('email');
+        }
+
+        $this->post('/login', ['email' => 'user6@example.com', 'password' => 'incorrecta'])
+            ->assertStatus(429)
+            ->assertSee('Demasiadas solicitudes');
+    }
+
+    public function test_login_sixth_valid_attempt_is_blocked(): void
+    {
+        User::factory()->create(['email' => 'ana@example.com', 'password' => 'Secreta123']);
+
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+            $this->from('/login')
+                ->post('/login', ['email' => 'ana@example.com', 'password' => 'incorrecta'])
+                ->assertRedirect('/login');
+        }
+
+        $this->post('/login', ['email' => 'ana@example.com', 'password' => 'Secreta123'])
+            ->assertStatus(429);
+
+        $this->assertGuest();
+    }
+
+    public function test_register_sixth_attempt_is_429(): void
+    {
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+            $this->from('/register')
+                ->post('/register', ['name' => 'Ana Pérez'])
+                ->assertRedirect('/register')
+                ->assertSessionHasErrors(['email', 'password']);
+        }
+
+        $this->post('/register', ['name' => 'Ana Pérez'])
+            ->assertStatus(429)
+            ->assertSee('Demasiadas solicitudes');
+    }
+
+    public function test_register_sixth_valid_attempt_is_blocked(): void
+    {
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+            $this->from('/register')
+                ->post('/register', $this->validRegistration([
+                    'password' => 'corta',
+                    'password_confirmation' => 'corta',
+                ]))
+                ->assertRedirect('/register');
+        }
+
+        $this->post('/register', $this->validRegistration())
+            ->assertStatus(429);
+
+        $this->assertDatabaseCount('users', 0);
+        $this->assertGuest();
+    }
+
+    public function test_forged_forwarded_for_does_not_bypass_limit(): void
+    {
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+            $this->from('/login')
+                ->withHeader('X-Forwarded-For', "10.0.0.{$attempt}")
+                ->post('/login', ['email' => "user{$attempt}@example.com", 'password' => 'incorrecta'])
+                ->assertRedirect('/login');
+        }
+
+        $this->withHeader('X-Forwarded-For', '10.0.0.6')
+            ->post('/login', ['email' => 'user6@example.com', 'password' => 'incorrecta'])
+            ->assertStatus(429);
+    }
+
+    public function test_login_and_register_limits_are_independent(): void
+    {
+        // Exhaust the login limit first.
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+            $this->post('/login', ['email' => "user{$attempt}@example.com", 'password' => 'incorrecta']);
+        }
+        $this->post('/login', ['email' => 'user6@example.com', 'password' => 'incorrecta'])
+            ->assertStatus(429);
+
+        // Registration has its own counter, so it still goes through.
+        $this->post('/register', $this->validRegistration())
+            ->assertRedirect('/');
+
+        $this->assertDatabaseHas('users', ['email' => 'ana@example.com']);
+    }
+}
