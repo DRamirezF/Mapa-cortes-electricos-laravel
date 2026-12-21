@@ -12,6 +12,7 @@ return [
     'min' => [
         'string' => 'El campo :attribute debe tener al menos :min caracteres.',
     ],
+    'regex' => 'El campo :attribute contiene caracteres no válidos.',
     'required' => 'El campo :attribute es obligatorio.',
     'string' => 'El campo :attribute debe ser texto.',
     'unique' => 'El campo :attribute ya está registrado.',

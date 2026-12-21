@@ -53,6 +53,53 @@ class RegistrationTest extends TestCase
         $this->assertSame(0, User::count());
     }
 
+    #[DataProvider('rejectedRegistrationInputs')]
+    public function test_rejects_null_bytes_and_invalid_utf8(array $overrides, array $expectedErrors): void
+    {
+        $this->from('/register')
+            ->post('/register', $this->validRegistration($overrides))
+            ->assertRedirect('/register')
+            ->assertSessionHasErrors($expectedErrors);
+
+        $this->assertGuest();
+        $this->assertSame(0, User::count());
+    }
+
+    public static function rejectedRegistrationInputs(): array
+    {
+        return [
+            'null byte in email' => [
+                ['email' => "a\0na@example.com"],
+                ['email' => 'El campo correo electrónico contiene caracteres no válidos.'],
+            ],
+            'null byte in name' => [
+                ['name' => "An\0a"],
+                ['name' => 'El campo nombre contiene caracteres no válidos.'],
+            ],
+            'invalid UTF-8 in name' => [
+                ['name' => "An\xFFa"],
+                ['name' => 'El campo nombre contiene caracteres no válidos.'],
+            ],
+            'null byte in password' => [
+                ['password' => "Secre\0ta123", 'password_confirmation' => "Secre\0ta123"],
+                ['password' => 'El campo contraseña contiene caracteres no válidos.'],
+            ],
+        ];
+    }
+
+    public function test_accepts_unicode_in_name_and_password(): void
+    {
+        $this->post('/register', $this->validRegistration([
+            'name' => 'María Núñez 🚀',
+            'password' => 'Cláve-ñ-🔑123',
+            'password_confirmation' => 'Cláve-ñ-🔑123',
+        ]))->assertRedirect('/');
+
+        $user = User::sole();
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame('María Núñez 🚀', $user->name);
+    }
+
     #[DataProvider('invalidRegistrations')]
     public function test_rejects_invalid_registration(array $overrides, array $expectedErrors): void
     {

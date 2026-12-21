@@ -17,10 +17,13 @@ final class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        // The regex rejects null bytes (PostgreSQL truncates them) and invalid
+        // UTF-8 (with /u it does not match). "bail" stops before max, unique
+        // and bcrypt, so no unsafe value reaches the database or the hasher.
         Validator::make($input, [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
-            'password' => ['required', 'string', Password::defaults(), 'confirmed'],
+            'name' => ['bail', 'required', 'string', 'regex:/^[^\x00]*$/u', 'max:255'],
+            'email' => ['bail', 'required', 'string', 'regex:/^[^\x00]*$/u', 'email', 'max:255', Rule::unique(User::class)],
+            'password' => ['bail', 'required', 'string', 'regex:/^[^\x00]*$/u', Password::defaults(), 'confirmed'],
         ])->validate();
 
         return User::create([
