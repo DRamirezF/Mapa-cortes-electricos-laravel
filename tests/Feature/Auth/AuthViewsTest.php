@@ -298,27 +298,54 @@ class AuthViewsTest extends TestCase
             ->assertSee('justify-center', false);
     }
 
-    public function test_login_page_marks_entrar_as_the_current_link(): void
+    public function test_login_page_marks_iniciar_sesion_as_the_current_link(): void
     {
         $nav = $this->navHtml('/login');
 
-        $this->assertStringContainsString('aria-current="page"', $this->navLink($nav, 'Entrar'));
-        $this->assertStringNotContainsString('aria-current', $this->navLink($nav, 'Registro'));
+        $this->assertStringContainsString('aria-current="page"', $this->navLink($nav, 'Iniciar sesión'));
+        $this->assertStringNotContainsString('aria-current', $this->navLink($nav, 'Crear cuenta'));
+        $this->assertStringNotContainsString('aria-current', $this->navLogo($nav));
     }
 
-    public function test_register_page_marks_registro_as_the_current_link(): void
+    public function test_register_page_marks_crear_cuenta_as_the_current_link(): void
     {
         $nav = $this->navHtml('/register');
 
-        $this->assertStringContainsString('aria-current="page"', $this->navLink($nav, 'Registro'));
-        $this->assertStringNotContainsString('aria-current', $this->navLink($nav, 'Entrar'));
+        $this->assertStringContainsString('aria-current="page"', $this->navLink($nav, 'Crear cuenta'));
+        $this->assertStringNotContainsString('aria-current', $this->navLink($nav, 'Iniciar sesión'));
+        $this->assertStringNotContainsString('aria-current', $this->navLogo($nav));
     }
 
-    public function test_home_marks_inicio_as_the_current_link(): void
+    public function test_home_marks_the_logo_as_the_current_link_and_drops_inicio(): void
     {
         $nav = $this->navHtml('/');
 
-        $this->assertStringContainsString('aria-current="page"', $this->navLink($nav, 'Inicio'));
+        $this->assertDoesNotMatchRegularExpression('/<a\b[^>]*>\s*Inicio\s*<\/a>/u', $nav);
+        $this->assertStringContainsString('aria-current="page"', $this->navLogo($nav));
+    }
+
+    public function test_login_submit_button_says_iniciar_sesion(): void
+    {
+        $html = (string) $this->get('/login')->assertOk()->getContent();
+
+        preg_match('/<button\b[^>]*\btype="submit"[^>]*>\s*Iniciar sesión\s*<\/button>/u', $html, $submit);
+
+        $this->assertNotEmpty($submit, 'El botón de envío del login debe decir [Iniciar sesión].');
+    }
+
+    public function test_guest_nav_separates_iniciar_sesion_from_crear_cuenta(): void
+    {
+        $nav = $this->navHtml('/');
+
+        $this->assertStringContainsString('<span aria-hidden="true" class="h-3 w-px bg-border"></span>', $nav);
+    }
+
+    public function test_guest_nav_styles_crear_cuenta_as_a_soft_accent_action(): void
+    {
+        $link = $this->navLink($this->navHtml('/'), 'Crear cuenta');
+
+        $this->assertStringContainsString('bg-accent-soft', $link);
+        $this->assertStringContainsString('border-accent', $link);
     }
 
     public function test_invalid_registration_announces_the_email_error(): void
@@ -339,7 +366,7 @@ class AuthViewsTest extends TestCase
     {
         $guestNav = $this->navHtml('/');
 
-        foreach (['Inicio', 'Mapa', 'Entrar', 'Registro'] as $text) {
+        foreach (['MAPA·CORTES', 'Mapa', 'Iniciar sesión', 'Crear cuenta'] as $text) {
             $this->assertStringContainsString(
                 'focus-visible:outline-accent',
                 $this->navLink($guestNav, $text),
@@ -349,7 +376,7 @@ class AuthViewsTest extends TestCase
 
         $authNav = $this->navHtml('/', User::factory()->make());
 
-        foreach (['Inicio', 'Mapa', 'Mis reportes'] as $text) {
+        foreach (['MAPA·CORTES', 'Mapa', 'Mis reportes'] as $text) {
             $this->assertStringContainsString(
                 'focus-visible:outline-accent',
                 $this->navLink($authNav, $text),
@@ -380,11 +407,20 @@ class AuthViewsTest extends TestCase
 
     private function navLink(string $nav, string $text): string
     {
-        preg_match('/<a\b[^>]*>\s*'.preg_quote($text, '/').'\s*<\/a>/', $nav, $link);
+        preg_match('/<a\b[^>]*>\s*'.preg_quote($text, '/').'\s*<\/a>/u', $nav, $link);
 
         $this->assertNotEmpty($link, "Falta el enlace [{$text}] en el nav.");
 
         return $link[0];
+    }
+
+    private function navLogo(string $nav): string
+    {
+        preg_match('/<a\b[^>]*>\s*MAPA·CORTES\s*<\/a>/u', $nav, $logo);
+
+        $this->assertNotEmpty($logo, 'Falta el logo [MAPA·CORTES] en el nav.');
+
+        return $logo[0];
     }
 
     public static function authPages(): array

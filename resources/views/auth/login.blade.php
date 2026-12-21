@@ -19,7 +19,7 @@
                 </div>
             </div>
 
-            <x-button type="submit" class="w-full">Entrar</x-button>
+            <x-button type="submit" class="w-full">Iniciar sesión</x-button>
         </form>
 
         <p class="mt-6 text-center text-sm text-text-muted">

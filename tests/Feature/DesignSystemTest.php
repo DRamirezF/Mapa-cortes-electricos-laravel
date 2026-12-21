@@ -90,7 +90,7 @@ class DesignSystemTest extends TestCase
         $this->blade('<x-layouts.app title="Prueba"><p>hola</p></x-layouts.app>')
             ->assertSee('Prueba')
             ->assertSee('lang="es"', false)
-            ->assertSee('Inicio')
+            ->assertSee('MAPA·CORTES')
             ->assertSee('Mapa');
     }
 
@@ -101,8 +101,8 @@ class DesignSystemTest extends TestCase
             ->assertSee('href="'.url('/mapa').'"', false)
             ->assertSee('href="'.url('/login').'"', false)
             ->assertSee('href="'.url('/register').'"', false)
-            ->assertSee('Entrar')
-            ->assertSee('Registro')
+            ->assertSee('Iniciar sesión')
+            ->assertSee('Crear cuenta')
             ->assertDontSee('Mis reportes')
             ->assertDontSee('Salir');
     }
@@ -113,7 +113,7 @@ class DesignSystemTest extends TestCase
             ->blade('<x-layouts.app title="Prueba"><p>hola</p></x-layouts.app>')
             ->assertSee('Mis reportes')
             ->assertSee('Salir')
-            ->assertDontSee('Registro');
+            ->assertDontSee('Crear cuenta');
     }
 
     public function test_custom_404_page_renders(): void
@@ -142,6 +142,6 @@ class DesignSystemTest extends TestCase
             ->view('errors.500')
             ->assertSee('Algo salió mal')
             ->assertDontSee('Salir')
-            ->assertDontSee('Entrar');
+            ->assertDontSee('Iniciar sesión');
     }
 }

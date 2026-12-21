@@ -13,22 +13,26 @@
     @if ($nav)
         <header class="border-b border-border bg-bg">
             <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <a href="{{ url('/') }}" class="font-mono text-sm font-semibold tracking-tight text-text">MAPA·CORTES</a>
+                <a href="{{ url('/') }}" @if (request()->routeIs('home')) aria-current="page" @endif class="font-mono text-sm font-semibold tracking-tight text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">MAPA·CORTES</a>
                 @php
-                    $link = 'transition hover:text-text hover:font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+                    $link = 'hover:text-text hover:font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
                 @endphp
-                <div class="flex flex-wrap items-center gap-4 font-mono text-[11px] uppercase tracking-widest text-text-muted">
-                    <a href="{{ url('/') }}" @if (request()->routeIs('home')) aria-current="page" @endif class="{{ $link }}">Inicio</a>
+                <div class="flex flex-wrap items-center gap-6 font-mono text-[11px] uppercase tracking-widest text-text-muted">
                     <a href="{{ url('/mapa') }}" @if (request()->routeIs('outages.map')) aria-current="page" @endif class="{{ $link }}">Mapa</a>
                     @auth
-                        <a href="{{ url('/reports') }}" @if (request()->routeIs('reports.index')) aria-current="page" @endif class="{{ $link }}">Mis reportes</a>
-                        <form method="POST" action="{{ url('/logout') }}">
-                            @csrf
-                            <button type="submit" class="uppercase tracking-widest {{ $link }}">Salir</button>
-                        </form>
+                        <div class="flex flex-wrap items-center gap-6">
+                            <a href="{{ url('/reports') }}" @if (request()->routeIs('reports.index')) aria-current="page" @endif class="{{ $link }}">Mis reportes</a>
+                            <form method="POST" action="{{ url('/logout') }}">
+                                @csrf
+                                <button type="submit" class="uppercase tracking-widest {{ $link }}">Salir</button>
+                            </form>
+                        </div>
                     @else
-                        <a href="{{ url('/login') }}" @if (request()->routeIs('login')) aria-current="page" @endif class="{{ $link }}">Entrar</a>
-                        <a href="{{ url('/register') }}" @if (request()->routeIs('register')) aria-current="page" @endif class="{{ $link }}">Registro</a>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <a href="{{ url('/login') }}" @if (request()->routeIs('login')) aria-current="page" @endif class="{{ $link }}">Iniciar sesión</a>
+                            <span aria-hidden="true" class="h-3 w-px bg-border"></span>
+                            <a href="{{ url('/register') }}" @if (request()->routeIs('register')) aria-current="page" @endif class="rounded-[var(--radius)] border border-accent bg-accent-soft px-3 py-1.5 text-text hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Crear cuenta</a>
+                        </div>
                     @endauth
                 </div>
             </nav>
