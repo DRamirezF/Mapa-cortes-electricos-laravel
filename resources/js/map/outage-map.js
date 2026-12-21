@@ -127,6 +127,70 @@ function buildTileUrl(tileUrl, tileKey) {
     return tileUrl.replace('{key}', key);
 }
 
+// El bbox usa el orden de PostGIS: minLng,minLat,maxLng,maxLat. NO es el
+// orden de Leaflet (`lat,lng`): el endpoint compara cada par contra las
+// columnas `lng`/`lat`. Se redondea a 6 decimales (~0.1 m) y no toca el
+// mapa: es una función pura sobre `getSouthWest()`/`getNorthEast()`.
+function boundsToBbox(bounds) {
+    const southWest = bounds.getSouthWest();
+    const northEast = bounds.getNorthEast();
+    const round = (value) => Number(value.toFixed(6));
+
+    return [
+        round(southWest.lng),
+        round(southWest.lat),
+        round(northEast.lng),
+        round(northEast.lat),
+    ].join(',');
+}
+
+// El endpoint responde la colección de `OutageResource` (M06). Se aceptan
+// AMBOS formatos: el array plano o el sobre `{ data: [...] }` de un
+// `JsonResource`, para no atar el adaptador al estilo de serialización.
+function readOutages(payload) {
+    if (Array.isArray(payload)) {
+        return payload;
+    }
+
+    return Array.isArray(payload?.data) ? payload.data : [];
+}
+
+// `Retry-After` puede venir en segundos o como fecha HTTP (RFC 9110).
+function parseRetryAfter(value) {
+    if (!value) {
+        return null;
+    }
+
+    const seconds = Number(value);
+
+    if (Number.isFinite(seconds)) {
+        return Math.max(0, seconds) * 1000;
+    }
+
+    const date = Date.parse(value);
+
+    return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
+}
+
+// Un solo fetch por intento, con el `signal` del adaptador (se aborta al
+// destruir el mapa). El status viaja en el error para que el polling pueda
+// aplicar el backoff del 429 sin martillar el endpoint.
+async function fetchOutages(url, signal) {
+    const response = await fetch(url, {
+        signal,
+        headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+        const error = new Error(`La carga de cortes falló (${response.status})`);
+        error.status = response.status;
+        error.retryAfter = response.headers.get('Retry-After');
+        throw error;
+    }
+
+    return response.json();
+}
+
 /**
  * Eventos que el adaptador emite sobre el elemento del mapa (`bubbles: true`),
  * para que Livewire o Alpine los escuchen:
@@ -185,9 +249,15 @@ export async function createOutageMap(element, options = {}) {
     }
 
     // Un solo AbortController para los listeners de window/document y los
-    // fetch del adaptador. `polling` guarda el id del setInterval (Fase 3).
+    // fetch del adaptador. `polling` guarda el id del setInterval y
+    // `debounceTimer` el del setTimeout de move/zoom (Fase 3).
     const controller = new AbortController();
+    const baseIntervalMs = Math.max(1, Number(options.interval) || 30) * 1000;
     let polling = null;
+    let debounceTimer = null;
+    let isFetching = false;
+    let effectiveIntervalMs = baseIntervalMs;
+    let backoffUntil = 0;
 
     const map = L.map(element).setView(options.center, options.zoom);
 
@@ -202,6 +272,14 @@ export async function createOutageMap(element, options = {}) {
         html: '<span></span>',
         iconSize: [16, 16],
     });
+
+    // Estado visible de la carga: oculto mientras todo responde bien y con
+    // un mensaje corto (textContent, nunca HTML) cuando falla.
+    const statusElement = document.createElement('p');
+    statusElement.className = 'map-status';
+    statusElement.setAttribute('role', 'status');
+    statusElement.hidden = true;
+    element.append(statusElement);
 
     let pin = null;
     let selectedPoint = null;
@@ -302,9 +380,82 @@ export async function createOutageMap(element, options = {}) {
         map.invalidateSize();
     }
 
+    function showStatus(message) {
+        statusElement.textContent = message;
+        statusElement.hidden = false;
+    }
+
+    function hideStatus() {
+        statusElement.hidden = true;
+        statusElement.textContent = '';
+    }
+
+    // Un solo fetch por vez (`isFetching`) y ninguno con la pestaña oculta ni
+    // durante el backoff de un 429. El bbox se arma SIEMPRE con los bounds
+    // del momento del fetch.
+    async function reloadOutages() {
+        if (document.hidden || isFetching || Date.now() < backoffUntil) {
+            return;
+        }
+
+        isFetching = true;
+
+        const url = new URL(options.endpoint, window.location.origin);
+        url.searchParams.set('bbox', boundsToBbox(map.getBounds()));
+
+        try {
+            const payload = await fetchOutages(url, controller.signal);
+
+            setOutages(readOutages(payload));
+            effectiveIntervalMs = baseIntervalMs;
+            backoffUntil = 0;
+            hideStatus();
+        } catch (error) {
+            if (error.name === 'AbortError' || controller.signal.aborted) {
+                return;
+            }
+
+            if (error.status === 429) {
+                const retryAfter = parseRetryAfter(error.retryAfter);
+
+                if (retryAfter === null) {
+                    effectiveIntervalMs *= 2;
+                }
+
+                backoffUntil = Date.now() + (retryAfter ?? effectiveIntervalMs);
+            }
+
+            showStatus('No se pudieron cargar los cortes. Reintentando…');
+        } finally {
+            isFetching = false;
+        }
+    }
+
+    function scheduleReload() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(reloadOutages, 300);
+    }
+
+    // Polling solo en modo público y con endpoint (REQ-10): sin endpoint no
+    // hay a quién preguntar. Un fetch inmediato pinta el primer estado.
+    if (options.mode === 'public' && options.endpoint) {
+        map.on('moveend zoomend', scheduleReload);
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                reloadOutages();
+            }
+        }, { signal: controller.signal });
+
+        polling = setInterval(reloadOutages, baseIntervalMs);
+        reloadOutages();
+    }
+
     function destroy() {
         controller.abort();
         clearInterval(polling);
+        clearTimeout(debounceTimer);
+        statusElement.remove();
         map.remove();
         instances.delete(element);
     }
