@@ -110,6 +110,25 @@ document.querySelectorAll('[data-required-form]').forEach((form) => {
 // Estado de envío: al enviar un formulario POST su botón se desactiva y pasa a
 // "Enviando…", y un segundo envío se ignora. Es una mejora progresiva: sin JS
 // el botón queda activo con su texto original y el servidor responde igual.
+// Devuelve el formulario a su estado normal (también si la navegación no llega).
+const stopSending = (form) => {
+    const button = form.querySelector('button[type="submit"]');
+
+    if (button?.dataset.label) {
+        button.disabled = false;
+        button.textContent = button.dataset.label;
+        delete button.dataset.label;
+    }
+
+    delete form.dataset.sending;
+};
+
+// Si la navegación no ocurre (red caída, botón "Parar"), el botón no puede
+// quedar trabado en "Enviando…" hasta recargar: a los 15 s se restaura si la
+// página sigue visible. Al navegar de verdad, el temporizador muere con ella.
+const SENDING_RESET_MS = 15000;
+let sendingResetTimer = null;
+
 document.querySelectorAll('form').forEach((form) => {
     if (form.method !== 'post') {
         return;
@@ -131,6 +150,13 @@ document.querySelectorAll('form').forEach((form) => {
         button.dataset.label = button.textContent;
         button.disabled = true;
         button.textContent = 'Enviando…';
+
+        window.clearTimeout(sendingResetTimer);
+        sendingResetTimer = window.setTimeout(() => {
+            if (document.visibilityState === 'visible') {
+                stopSending(form);
+            }
+        }, SENDING_RESET_MS);
     });
 });
 
@@ -141,17 +167,8 @@ window.addEventListener('pageshow', (event) => {
         return;
     }
 
-    document.querySelectorAll('form[data-sending]').forEach((form) => {
-        const button = form.querySelector('button[type="submit"]');
-
-        if (button?.dataset.label) {
-            button.disabled = false;
-            button.textContent = button.dataset.label;
-            delete button.dataset.label;
-        }
-
-        delete form.dataset.sending;
-    });
+    window.clearTimeout(sendingResetTimer);
+    document.querySelectorAll('form[data-sending]').forEach(stopSending);
 });
 
 // Botones "Mostrar/Ocultar" de los campos de contraseña: alternan el tipo del

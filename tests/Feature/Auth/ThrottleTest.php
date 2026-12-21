@@ -73,6 +73,31 @@ class ThrottleTest extends TestCase
         $this->assertSame(url('/'), $target[1]);
     }
 
+    public function test_429_countdown_rejects_referers_that_merely_start_like_the_app(): void
+    {
+        // Empiezan por la URL de la app pero el navegador los lee como otro host:
+        // el filtro no puede conformarse con el prefijo de texto.
+        $deceptiveReferers = [
+            url('/').'.evil.example.com/phish',
+            url('/').'@evil.example.com/',
+        ];
+
+        foreach ($deceptiveReferers as $referer) {
+            $this->from($referer);
+
+            for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+                $this->post('/login', ['email' => "user{$attempt}@example.com", 'password' => 'incorrecta']);
+            }
+
+            $response = $this->post('/login', ['email' => 'user6@example.com', 'password' => 'incorrecta'])
+                ->assertStatus(429);
+
+            preg_match('/data-countdown-target="([^"]*)"/', (string) $response->getContent(), $target);
+
+            $this->assertSame(url('/'), $target[1], "El referer «{$referer}» no debe ser el destino.");
+        }
+    }
+
     public function test_login_sixth_valid_attempt_is_blocked(): void
     {
         User::factory()->create(['email' => 'ana@example.com', 'password' => 'Secreta123']);

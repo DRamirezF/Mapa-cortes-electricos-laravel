@@ -7,9 +7,13 @@
                 $retryAfter = $exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
                     ? ($exception->getHeaders()['Retry-After'] ?? null)
                     : null;
-                // La cuenta atrás vuelve a la página anterior solo si es interna.
+                // La cuenta atrás vuelve a la página anterior solo si es interna:
+                // se compara el host, no el prefijo del texto (un host como
+                // "localhost:8080.evil.example.com" también empieza igual).
                 $previous = url()->previous();
-                $target = str_starts_with($previous, url('/')) ? $previous : url('/');
+                $target = $previous !== '' && parse_url($previous, PHP_URL_HOST) === request()->getHost()
+                    ? $previous
+                    : url('/');
             @endphp
             @if ($retryAfter)
                 <div class="flex flex-col items-center gap-1" data-countdown="{{ $retryAfter }}" data-countdown-target="{{ $target }}">
