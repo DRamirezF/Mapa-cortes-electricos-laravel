@@ -1,5 +1,5 @@
 <x-layouts.app title="Acceso denegado" :nav="false" :centered="true">
-    <x-window title="403 · acceso denegado">
+    <x-window class="mx-auto w-full max-w-xl" title="403 · acceso denegado">
         <div class="flex flex-col items-center gap-3 px-6 py-16 text-center">
             <span class="font-mono text-xs uppercase tracking-widest text-text-muted">Error 403</span>
             <h1 class="text-3xl font-semibold tracking-tight text-text">Acceso denegado</h1>

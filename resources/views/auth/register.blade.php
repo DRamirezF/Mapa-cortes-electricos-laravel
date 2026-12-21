@@ -1,4 +1,4 @@
-<x-layouts.app title="Crear cuenta" :nav="false" :centered="true">
+<x-layouts.app title="Crear cuenta" :centered="true">
     <x-card class="mx-auto w-full max-w-md">
         <h1 class="text-2xl font-semibold tracking-tight text-text">Crear cuenta</h1>
         <p class="mt-1 text-sm text-text-muted">Regístrate para reportar cortes eléctricos.</p>

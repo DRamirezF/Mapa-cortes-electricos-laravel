@@ -1,5 +1,5 @@
 <x-layouts.app title="Sesión expirada" :nav="false" :centered="true">
-    <x-window title="419 · sesión expirada">
+    <x-window class="mx-auto w-full max-w-xl" title="419 · sesión expirada">
         <div class="flex flex-col items-center gap-3 px-6 py-16 text-center">
             <span class="font-mono text-xs uppercase tracking-widest text-text-muted">Error 419</span>
             <h1 class="text-3xl font-semibold tracking-tight text-text">La sesión expiró</h1>

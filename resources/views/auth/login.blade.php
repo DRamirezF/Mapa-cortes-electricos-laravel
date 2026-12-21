@@ -1,4 +1,4 @@
-<x-layouts.app title="Iniciar sesión" :nav="false" :centered="true">
+<x-layouts.app title="Iniciar sesión" :centered="true">
     <x-card class="mx-auto w-full max-w-md">
         <h1 class="text-2xl font-semibold tracking-tight text-text">Iniciar sesión</h1>
         <p class="mt-1 text-sm text-text-muted">Entra con tu cuenta para gestionar tus reportes.</p>
