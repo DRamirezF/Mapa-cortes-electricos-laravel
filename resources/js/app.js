@@ -134,3 +134,54 @@ document.querySelectorAll('time[datetime]').forEach((element) => {
 
     element.textContent = formatter.format(date);
 });
+
+// Menú móvil: el botón hamburguesa muestra u oculta los enlaces del nav.
+// aria-expanded guarda el estado y Escape cierra devolviendo el foco.
+const navToggle = document.getElementById('nav-toggle');
+const mainNav = document.getElementById('main-nav');
+
+if (navToggle && mainNav) {
+    const setNavOpen = (open) => {
+        mainNav.classList.toggle('hidden', ! open);
+        navToggle.setAttribute('aria-expanded', String(open));
+        navToggle.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+    };
+
+    navToggle.addEventListener('click', () => {
+        setNavOpen(navToggle.getAttribute('aria-expanded') !== 'true');
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') {
+            setNavOpen(false);
+            navToggle.focus();
+        }
+    });
+}
+
+// Cuenta atrás de la página 429: el final se calcula una sola vez y cada
+// segundo se pinta el tiempo real restante, así no se atrasa si la pestaña
+// pierde el foco. Al llegar a cero vuelve a la página anterior.
+document.querySelectorAll('[data-countdown]').forEach((element) => {
+    const seconds = element.querySelector('[data-countdown-seconds]');
+    const target = element.dataset.countdownTarget;
+
+    if (! seconds) {
+        return;
+    }
+
+    const deadline = Date.now() + Number(element.dataset.countdown) * 1000;
+
+    const interval = window.setInterval(() => {
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+
+        if (remaining > 0) {
+            seconds.textContent = String(remaining);
+            return;
+        }
+
+        window.clearInterval(interval);
+        element.textContent = 'Ya puedes volver a intentarlo. Volviendo…';
+        window.setTimeout(() => window.location.assign(target), 1000);
+    }, 1000);
+});

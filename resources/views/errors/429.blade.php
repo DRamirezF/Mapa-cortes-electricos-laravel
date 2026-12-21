@@ -7,14 +7,18 @@
                 $retryAfter = $exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
                     ? ($exception->getHeaders()['Retry-After'] ?? null)
                     : null;
+                // La cuenta atrás vuelve a la página anterior solo si es interna.
+                $previous = url()->previous();
+                $target = str_starts_with($previous, url('/')) ? $previous : url('/');
             @endphp
-            <p class="max-w-md text-sm text-text-muted">
-                @if ($retryAfter)
-                    Espera {{ $retryAfter }} segundos y vuelve a intentar.
-                @else
-                    Espera unos segundos y vuelve a intentar.
-                @endif
-            </p>
+            @if ($retryAfter)
+                <div class="flex flex-col items-center gap-1" data-countdown="{{ $retryAfter }}" data-countdown-target="{{ $target }}">
+                    <p class="max-w-md text-sm text-text-muted">Vuelve a intentarlo en</p>
+                    <p class="text-sm text-text-muted"><span class="text-2xl font-semibold text-text" data-countdown-seconds>{{ $retryAfter }}</span>s</p>
+                </div>
+            @else
+                <p class="max-w-md text-sm text-text-muted">Espera unos segundos y vuelve a intentar.</p>
+            @endif
             <a href="{{ url('/') }}" class="mt-4 font-mono text-xs uppercase tracking-widest text-text underline-offset-4 hover:underline focus-visible:underline">Volver al inicio</a>
         </div>
     </x-window>

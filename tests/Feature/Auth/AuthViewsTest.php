@@ -355,6 +355,28 @@ class AuthViewsTest extends TestCase
         $this->assertStringContainsString('border-accent', $link);
     }
 
+    /**
+     * El menú móvil es un botón que controla el panel de enlaces: aria-expanded
+     * dice si está abierto y aria-controls apunta al panel. Lo alterna el JS de
+     * app.js; en escritorio el panel se muestra igual desde el breakpoint md.
+     */
+    public function test_mobile_nav_toggle_controls_the_links_panel(): void
+    {
+        $html = (string) $this->get('/')->assertOk()->getContent();
+
+        preg_match('/<button\b[^>]*\bid="nav-toggle"[^>]*>/', $html, $button);
+
+        $this->assertNotEmpty($button, 'Falta el botón [nav-toggle] del menú móvil.');
+        $this->assertMatchesRegularExpression('/\btype="button"/', $button[0], 'El botón del menú no debe enviar el formulario.');
+        $this->assertMatchesRegularExpression('/\baria-expanded="false"/', $button[0], 'El menú debe empezar cerrado.');
+        $this->assertMatchesRegularExpression('/\baria-controls="main-nav"/', $button[0], 'El botón debe declarar qué panel controla.');
+        $this->assertMatchesRegularExpression('/\baria-label="Abrir menú"/', $button[0], 'El botón necesita un nombre accesible.');
+
+        preg_match('/<div\b[^>]*\bid="main-nav"[^>]*>/', $html, $panel);
+
+        $this->assertNotEmpty($panel, 'Falta el panel [main-nav] con los enlaces del nav.');
+    }
+
     public function test_invalid_registration_announces_the_email_error(): void
     {
         $response = $this->from('/register')

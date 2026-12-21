@@ -30,11 +30,47 @@ class ThrottleTest extends TestCase
             ->assertHeader('Retry-After')
             ->assertSee('Demasiadas solicitudes');
 
-        // La página dice cuántos segundos faltan, tomados de la cabecera Retry-After.
-        $this->assertStringContainsString(
-            'Espera '.$response->headers->get('Retry-After').' segundos',
-            (string) $response->getContent(),
-        );
+        // La cuenta atrás arranca con los segundos de la cabecera Retry-After.
+        $html = (string) $response->getContent();
+
+        $this->assertStringContainsString('data-countdown="'.$response->headers->get('Retry-After').'"', $html);
+
+        preg_match('/data-countdown-target="([^"]*)"/', $html, $target);
+
+        $this->assertNotEmpty($target, 'Falta el destino de la cuenta atrás.');
+        $this->assertStringStartsWith(url('/'), $target[1]);
+    }
+
+    public function test_429_countdown_returns_to_the_previous_internal_page(): void
+    {
+        $this->from('/login');
+
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+            $this->post('/login', ['email' => "user{$attempt}@example.com", 'password' => 'incorrecta']);
+        }
+
+        $response = $this->post('/login', ['email' => 'user6@example.com', 'password' => 'incorrecta'])
+            ->assertStatus(429);
+
+        preg_match('/data-countdown-target="([^"]*)"/', (string) $response->getContent(), $target);
+
+        $this->assertSame(url('/login'), $target[1]);
+    }
+
+    public function test_429_countdown_falls_back_to_home_for_external_referers(): void
+    {
+        $this->from('https://evil.example.com');
+
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+            $this->post('/login', ['email' => "user{$attempt}@example.com", 'password' => 'incorrecta']);
+        }
+
+        $response = $this->post('/login', ['email' => 'user6@example.com', 'password' => 'incorrecta'])
+            ->assertStatus(429);
+
+        preg_match('/data-countdown-target="([^"]*)"/', (string) $response->getContent(), $target);
+
+        $this->assertSame(url('/'), $target[1]);
     }
 
     public function test_login_sixth_valid_attempt_is_blocked(): void

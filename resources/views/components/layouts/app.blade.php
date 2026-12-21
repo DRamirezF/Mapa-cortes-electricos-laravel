@@ -14,10 +14,11 @@
         <header class="border-b border-border bg-bg">
             <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <a href="{{ url('/') }}" class="font-mono text-sm font-semibold tracking-tight text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">MAPA·CORTES</a>
+                <button type="button" id="nav-toggle" aria-controls="main-nav" aria-expanded="false" aria-label="Abrir menú" class="font-mono text-lg leading-none text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:hidden">☰</button>
                 @php
                     $link = 'hover:text-text hover:font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
                 @endphp
-                <div class="flex flex-wrap items-center gap-6 font-mono text-[11px] uppercase tracking-widest text-text-muted">
+                <div id="main-nav" class="hidden w-full flex-wrap items-center gap-6 font-mono text-[11px] uppercase tracking-widest text-text-muted md:flex md:w-auto">
                     <a href="{{ url('/') }}" @if (request()->routeIs('home')) aria-current="page" @endif class="{{ $link }}">Inicio</a>
                     <a href="{{ url('/mapa') }}" @if (request()->routeIs('outages.map')) aria-current="page" @endif class="{{ $link }}">Mapa</a>
                     @auth
