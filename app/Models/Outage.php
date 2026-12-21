@@ -57,6 +57,11 @@ class Outage extends Model
             'status' => OutageStatus::class,
             'expires_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',
+            // Immutable timestamps too: the Actions do date arithmetic on
+            // created_at (72-hour ceiling) and a mutable Carbon would be
+            // changed in place.
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
         ];
     }
 
