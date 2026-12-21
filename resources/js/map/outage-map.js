@@ -89,9 +89,11 @@ function formatRadius(radiusM) {
 
 function appendDetail(list, label, value) {
     const term = document.createElement('dt');
+    term.className = 'text-text-muted';
     term.textContent = label;
 
     const detail = document.createElement('dd');
+    detail.className = 'font-semibold';
     detail.textContent = value;
 
     list.append(term, detail);
@@ -284,6 +286,9 @@ export async function createOutageMap(element, options = {}) {
     let pin = null;
     let selectedPoint = null;
     let previewCircle = null;
+    let lastOutagesSignature = null;
+    let openPopupId = null;
+    const circlesById = new Map();
 
     function emit(name, detail) {
         element.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
@@ -306,6 +311,10 @@ export async function createOutageMap(element, options = {}) {
 
             pin.on('dragend', () => {
                 const position = pin.getLatLng();
+
+                // Mueve también el estado y la vista previa: sin esto el
+                // círculo quedaba en el centro anterior.
+                setSelectedPoint(position.lat, position.lng);
                 emit('map:point-selected', { lat: position.lat, lng: position.lng });
             });
         }
@@ -323,11 +332,29 @@ export async function createOutageMap(element, options = {}) {
     }
 
     function setOutages(outages) {
-        outagesLayer.clearLayers();
-
         if (!Array.isArray(outages)) {
+            outagesLayer.clearLayers();
+            circlesById.clear();
+            lastOutagesSignature = null;
+
             return;
         }
+
+        // Si el payload no cambió no se redibuja: evita cerrar el popup
+        // abierto en cada poll (los círculos se recreaban idénticos).
+        const signature = JSON.stringify(outages);
+
+        if (signature === lastOutagesSignature) {
+            return;
+        }
+
+        // Si el corte cuyo popup estaba abierto sigue en el payload, se
+        // reabre después del redibujo (el popup muere con su círculo).
+        const reopenId = openPopupId;
+
+        lastOutagesSignature = signature;
+        outagesLayer.clearLayers();
+        circlesById.clear();
 
         outages.forEach((outage) => {
             const lat = Number(outage.lat);
@@ -338,10 +365,27 @@ export async function createOutageMap(element, options = {}) {
                 return;
             }
 
-            L.circle([lat, lng], { radius, className: 'map-outage-circle' })
+            const id = String(outage.id);
+            const circle = L.circle([lat, lng], { radius, className: 'map-outage-circle' })
                 .bindPopup(createOutagePopup(outage))
                 .addTo(outagesLayer);
+
+            circle.on('popupopen', () => {
+                openPopupId = id;
+            });
+
+            circle.on('popupclose', () => {
+                if (openPopupId === id) {
+                    openPopupId = null;
+                }
+            });
+
+            circlesById.set(id, circle);
         });
+
+        if (reopenId !== null && circlesById.has(reopenId)) {
+            circlesById.get(reopenId).openPopup();
+        }
     }
 
     function setRadiusPreview(km) {
