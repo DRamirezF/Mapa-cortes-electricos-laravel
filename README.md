@@ -61,12 +61,8 @@ docker compose exec app ./vendor/bin/phpstan analyse   # análisis estático
 docker compose exec app composer check                # Pint + PHPStan + tests
 ```
 
-Los tests corren contra PostgreSQL real, en la base `testing` (nunca contra `mapa`).
-Antes de la suite, el script de cierre comprueba el entorno:
-
-```powershell
-& ..\.opencode\skills\cierre-modulo\scripts\check-test-env.ps1   # PROBE env=testing db=testing → OK
-```
+Los tests corren contra PostgreSQL real, en la base `testing` (nunca contra `mapa`),
+configurada en `phpunit.xml`.
 
 ### Migraciones y seeders
 
@@ -98,6 +94,18 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 La imagen compila CSS y JS (`npm run build` en el Dockerfile, etapa `assets`), así que en
 Docker alcanza con `up -d --build`. Si tenés Node 22 en el host, también podés correr
 `npm install` y `npm run build` localmente.
+
+## Mapa
+
+El mapa público se construye en los módulos siguientes con **Leaflet + teselas de
+OpenStreetMap**, sin clave. Si en producción se usa un proveedor de teselas con clave, la
+clave se inyecta en runtime desde `config()` como atributo `data-*` (nunca como `VITE_*`,
+que la hornearía en la imagen) y se restringe por dominio y cuota. Ver ADR 05 en
+`ARCHITECTURE.md`.
+
+## Funcionalidades opcionales
+
+Ninguna todavía: los extras se hacen solo con todo lo obligatorio en verde.
 
 ## Autenticación (M02)
 
@@ -147,7 +155,7 @@ curl.exe -i -X POST http://localhost:8080/login -H "Sec-Fetch-Site: same-origin"
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `APP_LOCALE` | `es` | Idioma de la interfaz. Si la cambiás, recreá los contenedores (`up -d`). |
-| `SESSION_SECURE_COOKIE` | vacío | Poner `true` solo detrás de HTTPS (la cookie no viaja por HTTP local). |
+| `SESSION_SECURE_COOKIE` | comentada | Poner `true` solo detrás de HTTPS (la cookie no viaja por HTTP local). |
 | `TRUSTED_PROXIES` | vacío | IPs o rangos de los proxies en los que confías, separados por coma. Vacío = se ignora `X-Forwarded-For`. Configuralo solo detrás de un proxy propio. |
 
 El resto de las variables está documentado en `.env.example`.
