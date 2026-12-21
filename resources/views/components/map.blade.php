@@ -28,7 +28,7 @@
     {{ $attributes->merge(['class' => 'relative w-full min-h-64 overflow-hidden rounded-[var(--radius)] border border-border bg-surface']) }}
     wire:ignore
     data-map="{{ $mode }}"
-    data-map-config="{{ Js::from($mapConfig) }}"
+    data-map-config="{{ json_encode($mapConfig) }}"
     aria-label="Mapa de cortes eléctricos"
 >
     <span class="sr-only">Mapa interactivo de cortes eléctricos. Usa el teclado o el mouse sobre el mapa.</span>

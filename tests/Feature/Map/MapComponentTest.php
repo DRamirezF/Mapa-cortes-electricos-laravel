@@ -54,7 +54,7 @@ class MapComponentTest extends TestCase
         $this->assertStringNotContainsString('tile.openstreetmap.org', $source);
     }
 
-    /** MAP-04: Js::from escapa el payload antes de inyectarlo en el HTML. */
+    /** MAP-04: el payload se escapa antes de inyectarlo en el HTML. */
     public function test_map_config_payload_is_escaped_when_injected_into_html(): void
     {
         config(['map.attribution' => '</script><script>alert(1)</script>']);
@@ -158,13 +158,8 @@ class MapComponentTest extends TestCase
     {
         $this->assertSame(1, preg_match('/data-map-config="([^"]+)"/', $html, $matches));
 
+        // El navegador decodifica las entidades al leer dataset; acá se imita.
         $payload = html_entity_decode($matches[1]);
-
-        // Laravel 13 serializa los arrays con Js::from como JSON.parse('…');
-        // el literal interior es un string JS que se decodifica como JSON.
-        if (preg_match("/^JSON\.parse\('(.*)'\)$/s", $payload, $wrapped)) {
-            $payload = json_decode('"'.$wrapped[1].'"', true, flags: JSON_THROW_ON_ERROR);
-        }
 
         return json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
     }
