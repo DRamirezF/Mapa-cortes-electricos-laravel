@@ -31,7 +31,7 @@
                         <div class="flex flex-wrap items-center gap-3">
                             <a href="{{ url('/login') }}" @if (request()->routeIs('login')) aria-current="page" @endif class="{{ $link }}">Iniciar sesión</a>
                             <span aria-hidden="true" class="h-3 w-px bg-border"></span>
-                            <a href="{{ url('/register') }}" @if (request()->routeIs('register')) aria-current="page" @endif class="rounded-[var(--radius)] border border-accent bg-accent-soft px-3 py-1.5 text-text hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Crear cuenta</a>
+                            <a href="{{ url('/register') }}" @if (request()->routeIs('register')) aria-current="page" @endif class="inline-flex items-center justify-center rounded-[var(--radius)] border border-accent bg-accent-soft py-1 pl-3 pr-2.5 leading-none text-text hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Crear cuenta</a>
                         </div>
                     @endauth
                 </div>

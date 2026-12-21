@@ -291,11 +291,18 @@ class AuthViewsTest extends TestCase
 
     public function test_layout_centers_its_content_only_with_the_centered_prop(): void
     {
-        $this->blade('<x-layouts.app><p>hola</p></x-layouts.app>')
-            ->assertDontSee('justify-center', false);
+        // Se mira solo el <main>: el nav puede usar "justify-center" por su cuenta.
+        $main = function (string $html): string {
+            preg_match('/<main\b[^>]*>/', $html, $match);
 
-        $this->blade('<x-layouts.app :centered="true"><p>hola</p></x-layouts.app>')
-            ->assertSee('justify-center', false);
+            return $match[0] ?? '';
+        };
+
+        $plain = $main((string) $this->blade('<x-layouts.app><p>hola</p></x-layouts.app>'));
+        $this->assertStringNotContainsString('justify-center', $plain);
+
+        $centered = $main((string) $this->blade('<x-layouts.app :centered="true"><p>hola</p></x-layouts.app>'));
+        $this->assertStringContainsString('justify-center', $centered);
     }
 
     public function test_login_page_marks_iniciar_sesion_as_the_current_link(): void
