@@ -31,11 +31,21 @@ class LoginTest extends TestCase
             $this->from('/login')
                 ->post('/login', ['email' => $email, 'password' => 'incorrecta'])
                 ->assertRedirect('/login')
-                ->assertSessionHasErrors(['email' => 'Las credenciales no coinciden con nuestros registros.'])
+                ->assertSessionHasErrors(['email' => 'Usuario o contraseña incorrectos.'])
                 ->assertSessionDoesntHaveErrors(['password']);
 
             $this->assertGuest();
         }
+    }
+
+    public function test_seeded_demo_user_can_login(): void
+    {
+        $this->seed();
+
+        $this->post('/login', ['email' => 'test@example.com', 'password' => 'password'])
+            ->assertRedirect('/');
+
+        $this->assertAuthenticatedAs(User::where('email', 'test@example.com')->firstOrFail());
     }
 
     public function test_login_requires_fields(): void

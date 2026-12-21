@@ -11,10 +11,13 @@ Route::get('/', function () {
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
-    Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+        ->middleware('throttle:login')
+        ->name('login.store');
     Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
+    // Throttle first: malformed requests must count towards the limit too.
     Route::post('/register', [RegisteredUserController::class, 'store'])
-        ->middleware(EnsureEmailIsString::class)
+        ->middleware(['throttle:register', EnsureEmailIsString::class])
         ->name('register.store');
 });
 

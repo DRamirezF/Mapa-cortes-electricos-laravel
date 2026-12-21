@@ -14,7 +14,7 @@ class LocaleTest extends TestCase
         $this->assertSame('en', app()->getFallbackLocale());
 
         $this->assertSame(
-            'Las credenciales no coinciden con nuestros registros.',
+            'Usuario o contraseña incorrectos.',
             __('auth.failed'),
         );
         $this->assertSame('La contraseña es incorrecta.', __('auth.password'));

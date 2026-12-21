@@ -137,7 +137,7 @@ Notas de modelado:
 | `(status, expires_at)` | B-tree compuesto | Scope `active()` del mapa público y la expiración |
 | `(user_id, status)` | B-tree compuesto | Conteo de activos por usuario |
 
-Tablas de infraestructura: `password_reset_tokens` y `failed_jobs`. Las sesiones, la caché y las colas viven en Redis (no hay tablas `sessions`, `cache` ni `jobs`).
+Tablas de infraestructura: `failed_jobs`. Las sesiones, la caché y las colas viven en Redis (no hay tablas `sessions`, `cache` ni `jobs`).
 
 ## 5. Superficie HTTP
 
@@ -145,12 +145,12 @@ Páginas y endpoints:
 
 | Método | Ruta | Nombre | Auth | Qué hace | Respuesta principal |
 |---|---|---|---|---|---|
-| GET | `/` | `home` | pública | Portada: hero, «cómo funciona» y mapa público | `200` HTML |
+| GET | `/` | `home` | pública | Portada provisional (D72); la definitiva es de M10: hero, «cómo funciona» y mapa público | `200` HTML |
 | GET | `/mapa` | `outages.map` | pública | Mapa público completo con detalle | `200` HTML |
 | GET | `/login` | `login` | `guest` | Formulario de inicio de sesión | `200` HTML · `302` si ya está logueado |
-| POST | `/login` | `login.store` | `guest` + throttle | Fortify | `302` → home · `422` credenciales · `429` límite |
+| POST | `/login` | `login.store` | `guest` + throttle | Fortify | `302` → home · `302` → login con error · `429` límite |
 | GET | `/register` | `register` | `guest` | Formulario de registro | `200` HTML · `302` si ya está logueado |
-| POST | `/register` | `register.store` | `guest` + throttle | Fortify | `302` → home · `422` validación · `429` límite |
+| POST | `/register` | `register.store` | `guest` + throttle | Fortify | `302` → home · `302` → register con errores · `429` límite |
 | POST | `/logout` | `logout` | `auth` | Cierre de sesión | `302` → home |
 | GET | `/reports` | `reports.index` | `auth` | «Mis reportes» (paginado) | `200` HTML · `302` → login |
 | GET | `/reports/create` | `reports.create` | `auth` | Crear corte | `200` HTML · `302` → login |
@@ -173,11 +173,29 @@ El endpoint JSON devuelve solo: `id` público, `lat`, `lng`, `radius_m`, `starte
 
 ### ADR 01 — Autenticación: Fortify headless + vistas propias
 
-**Contexto.** El enunciado permite starter kit oficial o Fortify y pide justificar.
-**Decisión.** Laravel Fortify (headless) para login, registro, logout y reseteo de contraseña; las vistas (Blade/Livewire) las escribimos nosotros.
-**Por qué.** El starter kit de Livewire ya usa Fortify por debajo, pero trae Flux UI, 2FA, ajustes de perfil y teams: mucho código ajeno que hay que explicar línea por línea y re-estilizar a los tokens del enunciado. Con Fortify solo, el backend de seguridad es el probado y la UI es la mínima que cumple las pautas visuales.
-**Sesiones.** Guard `web` por sesión, almacenadas en Redis. Fortify regenera la sesión al iniciar sesión; las cookies van `HttpOnly`, `SameSite=Lax` y `Secure` cuando `SESSION_SECURE_COOKIE=true` (en producción, detrás de HTTPS).
-**Consecuencias.** Hay que escribir las pantallas de auth y poner límites explícitos en login **y** registro (Fortify limita el login, no el registro por defecto).
+**Contexto.** El enunciado (L62) permite starter kit oficial o Fortify y pide justificarlo. La aplicación necesita registro, inicio y cierre de sesión con guard por sesión; el alcance de M02 es solo eso (L107).
+
+**Decisión.** Laravel Fortify en modo headless, fijado en `~1.36.0`, con rutas propias declaradas en `routes/web.php` y pantallas Blade propias. Sin starter kit.
+
+**Por qué Fortify y no el starter kit.** El starter kit de Livewire ya usa Fortify por debajo, pero suma Flux UI, 2FA, ajustes de perfil y teams: pantallas y dependencias que no se piden, que habría que explicar línea por línea y re-estilizar a los tokens del enunciado. Con Fortify solo, el backend de seguridad es el probado y la UI es la mínima que cumple las pautas visuales.
+
+**Por qué `~1.36.0` (D59).** 1.36.2 es la última versión sin passkeys y declara soporte de Laravel 13. Con la versión abierta, `composer require` instala 22 paquetes; con el pin, 5. Passkeys traen dependencias y código que no se usan y que no se podrían defender en el tiempo de la prueba. El `~` acepta parches de 1.36 pero no salta a 1.37, que introduce `laravel/passkeys`. Si aparece un aviso de seguridad, se revisa el pin.
+
+**Rutas y vistas.** Cinco rutas con nombre: `GET/POST /login` (`login`, `login.store`), `GET/POST /register` (`register`, `register.store`) y `POST /logout` (`logout`); la home es `home`. Las cuatro de invitado llevan `guest`; `logout`, `auth`. `Fortify::ignoreRoutes()` en `FortifyServiceProvider::register()` evita las rutas del paquete, y `loginView()`/`registerView()` apuntan a las vistas Blade. Son POST nativos con recarga completa: no hay estado de confianza en el cliente ni `hidden` salvo el token CSRF.
+
+**Validación (D53).** Las reglas del registro viven en la Action `CreateNewUser`, no en otra capa: se usan también fuera de HTTP (L173 permite objetos o reglas de validación propias) y no se duplican (D11). El login usa el pipeline de Fortify, que solo exige email y contraseña y devuelve el mismo error para email inexistente y contraseña incorrecta (REQ-08, S12). El email se guarda y se compara en minúsculas (`lowercase_usernames`, D56), y se rechazan valores no textuales, bytes nulos y UTF-8 inválido antes de tocar la base (D70, D71).
+
+**Sesiones y cookies (L180).** Guard `web` por sesión, con sesiones en Redis (`SESSION_DRIVER=redis`; `array` en tests). `config/session.php` no se modifica: `HttpOnly` y `SameSite=Lax` son sus valores por defecto, y `Secure` sale de `SESSION_SECURE_COOKIE` (activo solo detrás de HTTPS, porque en HTTP local la cookie no viajaría). Fortify regenera la sesión al autenticar (login y registro) y el logout la invalida y regenera el token CSRF.
+
+**Proxies de confianza (D60).** `config/trustedproxy.php` lee `TRUSTED_PROXIES`, vacío por defecto. Nginx habla FastCGI y reenvía el `X-Forwarded-For` del cliente: si se confiara en cualquier cabecera, un cliente podría falsear su IP y saltarse el límite. Se configura solo detrás de un proxy propio; no se toca Nginx.
+
+**Límites de solicitudes (L162, D61).** Los POST de login y registro tienen 5 por minuto por IP: `RateLimiter::for('login'|'register')` en el provider y `throttle:` en cada ruta. La clave es solo la IP, así que cambiar el email no esquiva el límite y los usuarios tras el mismo NAT comparten cupo. Fortify no limita el registro por defecto, por eso se añade por ruta.
+
+**Sin «recordarme» (D42).** La pantalla no ofrece la casilla y no se añade cookie de recordado.
+
+**Doble envío (D63).** No hay JS propio ni se toca el `app.js` de M07. Los formularios son POST nativos con recarga completa; el registro tiene `unique` sobre el email y ambos POST tienen límite de 5/min, así que un doble envío no duplica cuentas ni escapa al límite: el segundo recibe error de validación o 429. Riesgo residual (R7): dos registros casi simultáneos podrían pasar ambos la comprobación `unique` y el segundo chocar con el índice de la base; eso da un error, nunca una cuenta duplicada.
+
+**Consecuencias.** Hay que escribir las pantallas y mantener el límite de las dos rutas; el pin de Fortify se revisa ante avisos de seguridad; sin proxies configurados, el límite es global detrás de un balanceador.
 
 ### ADR 02 — Base de datos y consultas geográficas
 
@@ -261,7 +279,11 @@ WHERE status = 'active'
 ## 7. Consideraciones de seguridad
 
 - **CSRF:** el middleware `PreventRequestForgery` revisa el origen de la petición (`Sec-Fetch-Site`) y, si eso no alcanza, exige el token (`@csrf`) en todos los formularios. Un token inválido responde 419, con su página de error.
-- **Sesión:** regeneración al iniciar sesión (Fortify), cookies `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS.
+- **Sesión:** guard `web` por sesión, sesiones en Redis; regeneración al autenticar (Fortify), cookies `HttpOnly`, `SameSite=Lax` y `Secure` según `SESSION_SECURE_COOKIE` (solo HTTPS).
+- **Límites de solicitudes de auth:** 5 POST/min por IP en login y registro, con la clave solo en la IP; `X-Forwarded-For` se ignora salvo que `TRUSTED_PROXIES` declare un proxy propio (D60, D61).
+- **Redirección solo interna:** tras login y registro, el destino es `/` o la URL propia guardada por `intended()`; ningún `?redirect=` externo influye (S13, D43).
+- **Enumeración de usuarios:** el login da el mismo mensaje para email inexistente y clave incorrecta; el registro sí revela si un email existe (limitación documentada, S12), limitada a 5 intentos por minuto.
+- **Doble envío:** sin JS propio (D63); POST nativo, `unique` en el email y límite por IP. Riesgo residual R7: dos registros casi simultáneos pueden chocar con el índice (error, no cuenta duplicada).
 - **Livewire, estado modificable por el cliente:** los IDs viajan con `#[Locked]` y cada acción llama `$this->authorize()` con la Policy **antes** de tocar el modelo. Hay tests que manipulan el estado del componente y esperan 403.
 - **Autorización en el servidor para todas las acciones** (Livewire, POST y JSON), no solo en `mount()` ni en el middleware de la ruta.
 - **Límites de abuso en la Action** (rate limit por usuario + máximo de activos con bloqueo de fila), iguales desde cualquier punto de entrada.
