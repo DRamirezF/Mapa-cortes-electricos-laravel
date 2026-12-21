@@ -340,6 +340,25 @@ class AuthViewsTest extends TestCase
         $this->assertNotEmpty($submit, 'El botón de envío del login debe decir [Iniciar sesión].');
     }
 
+    /**
+     * El estado "Enviando…" lo pone app.js al enviar: el HTML servido mantiene
+     * el botón activo y con su texto, así sin JS el formulario funciona igual.
+     */
+    public function test_submit_buttons_keep_their_label_and_stay_active_in_the_html(): void
+    {
+        foreach (['/login' => 'Iniciar sesión', '/register' => 'Crear cuenta'] as $path => $label) {
+            $html = (string) $this->get($path)->assertOk()->getContent();
+
+            $this->assertStringNotContainsString('Enviando…', $html, "El estado de envío no debe venir impreso en [{$path}].");
+
+            preg_match('/<button\b[^>]*\btype="submit"[^>]*>\s*'.preg_quote($label, '/').'\s*<\/button>/u', $html, $button);
+
+            $this->assertNotEmpty($button, "El botón de envío de [{$path}] debe decir [{$label}].");
+            // El atributo disabled, no las variantes de clase "disabled:*".
+            $this->assertDoesNotMatchRegularExpression('/\sdisabled(?!:)/', $button[0], "El botón de [{$path}] debe venir activo en el HTML.");
+        }
+    }
+
     public function test_guest_nav_separates_iniciar_sesion_from_crear_cuenta(): void
     {
         $nav = $this->navHtml('/');

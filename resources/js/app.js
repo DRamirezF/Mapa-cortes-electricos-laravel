@@ -107,6 +107,53 @@ document.querySelectorAll('[data-required-form]').forEach((form) => {
     refresh();
 });
 
+// Estado de envío: al enviar un formulario POST su botón se desactiva y pasa a
+// "Enviando…", y un segundo envío se ignora. Es una mejora progresiva: sin JS
+// el botón queda activo con su texto original y el servidor responde igual.
+document.querySelectorAll('form').forEach((form) => {
+    if (form.method !== 'post') {
+        return;
+    }
+
+    form.addEventListener('submit', (event) => {
+        if (form.dataset.sending === 'true') {
+            event.preventDefault();
+            return;
+        }
+
+        const button = form.querySelector('button[type="submit"]');
+
+        if (! button) {
+            return;
+        }
+
+        form.dataset.sending = 'true';
+        button.dataset.label = button.textContent;
+        button.disabled = true;
+        button.textContent = 'Enviando…';
+    });
+});
+
+// El botón "atrás" puede devolver la página tal como quedó (bfcache): pageshow
+// con persisted avisa de esa restauración y devuelve el botón a su estado normal.
+window.addEventListener('pageshow', (event) => {
+    if (! event.persisted) {
+        return;
+    }
+
+    document.querySelectorAll('form[data-sending]').forEach((form) => {
+        const button = form.querySelector('button[type="submit"]');
+
+        if (button?.dataset.label) {
+            button.disabled = false;
+            button.textContent = button.dataset.label;
+            delete button.dataset.label;
+        }
+
+        delete form.dataset.sending;
+    });
+});
+
 // Botones "Mostrar/Ocultar" de los campos de contraseña: alternan el tipo del
 // input y su texto accesible, sin estado en el servidor.
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {
