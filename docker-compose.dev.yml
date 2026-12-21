@@ -16,6 +16,12 @@ x-dev: &dev
     - ./phpunit.xml:/var/www/html/phpunit.xml:ro
     - ./storage:/var/www/html/storage
     - ./.env:/var/www/html/.env
+    - ./lang:/var/www/html/lang
+    - ./bootstrap/app.php:/var/www/html/bootstrap/app.php:ro
+    - ./bootstrap/providers.php:/var/www/html/bootstrap/providers.php:ro
+    # Sin :ro: `composer require` dentro del contenedor tiene que escribirlos.
+    - ./composer.json:/var/www/html/composer.json
+    - ./composer.lock:/var/www/html/composer.lock
 
 services:
   app: *dev
