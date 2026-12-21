@@ -178,6 +178,15 @@ class AuthViewsTest extends TestCase
         $this->assertStringContainsString('name="_token"', $logoutForm[1]);
     }
 
+    public function test_layout_centers_its_content_only_with_the_centered_prop(): void
+    {
+        $this->blade('<x-layouts.app><p>hola</p></x-layouts.app>')
+            ->assertDontSee('justify-center', false);
+
+        $this->blade('<x-layouts.app :centered="true"><p>hola</p></x-layouts.app>')
+            ->assertSee('justify-center', false);
+    }
+
     public static function authPages(): array
     {
         return [

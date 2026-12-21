@@ -1,4 +1,4 @@
-<x-layouts.app title="Iniciar sesión" :nav="false">
+<x-layouts.app title="Iniciar sesión" :nav="false" :centered="true">
     <x-card class="mx-auto w-full max-w-md">
         <h1 class="text-2xl font-semibold tracking-tight text-text">Iniciar sesión</h1>
         <p class="mt-1 text-sm text-text-muted">Entra con tu cuenta para gestionar tus reportes.</p>
@@ -11,10 +11,10 @@
             <x-button type="submit" class="w-full">Entrar</x-button>
         </form>
 
-        <p class="mt-6 text-sm text-text-muted">
+        <p class="mt-6 text-center text-sm text-text-muted">
             ¿No tienes cuenta?
-            <a href="{{ route('register') }}" class="text-text underline underline-offset-4">Regístrate</a>
+            <a href="{{ route('register') }}" class="mt-1 block text-text underline underline-offset-4">Regístrate</a>
         </p>
-        <a href="{{ url('/') }}" class="mt-4 inline-block font-mono text-[11px] uppercase tracking-widest text-text-muted underline underline-offset-4">Volver al inicio</a>
+        <a href="{{ url('/') }}" class="mt-8 block text-center font-mono text-[11px] uppercase tracking-widest text-text-muted underline underline-offset-4">Volver al inicio</a>
     </x-card>
 </x-layouts.app>

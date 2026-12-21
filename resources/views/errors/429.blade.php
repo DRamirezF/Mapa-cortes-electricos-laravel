@@ -1,4 +1,4 @@
-<x-layouts.app title="Demasiadas solicitudes" :nav="false">
+<x-layouts.app title="Demasiadas solicitudes" :nav="false" :centered="true">
     <x-window title="429 · demasiadas solicitudes">
         <div class="flex flex-col items-center gap-3 px-6 py-16 text-center">
             <span class="font-mono text-xs uppercase tracking-widest text-text-muted">Error 429</span>

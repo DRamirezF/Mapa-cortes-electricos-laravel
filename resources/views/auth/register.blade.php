@@ -1,4 +1,4 @@
-<x-layouts.app title="Crear cuenta" :nav="false">
+<x-layouts.app title="Crear cuenta" :nav="false" :centered="true">
     <x-card class="mx-auto w-full max-w-md">
         <h1 class="text-2xl font-semibold tracking-tight text-text">Crear cuenta</h1>
         <p class="mt-1 text-sm text-text-muted">Regístrate para reportar cortes eléctricos.</p>
@@ -13,10 +13,10 @@
             <x-button type="submit" class="w-full">Crear cuenta</x-button>
         </form>
 
-        <p class="mt-6 text-sm text-text-muted">
+        <p class="mt-6 text-center text-sm text-text-muted">
             ¿Ya tienes cuenta?
-            <a href="{{ route('login') }}" class="text-text underline underline-offset-4">Inicia sesión</a>
+            <a href="{{ route('login') }}" class="mt-1 block text-text underline underline-offset-4">Inicia sesión</a>
         </p>
-        <a href="{{ url('/') }}" class="mt-4 inline-block font-mono text-[11px] uppercase tracking-widest text-text-muted underline underline-offset-4">Volver al inicio</a>
+        <a href="{{ url('/') }}" class="mt-8 block text-center font-mono text-[11px] uppercase tracking-widest text-text-muted underline underline-offset-4">Volver al inicio</a>
     </x-card>
 </x-layouts.app>

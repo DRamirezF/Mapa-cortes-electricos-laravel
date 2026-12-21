@@ -1,4 +1,4 @@
-@props(['title' => null, 'nav' => true])
+@props(['title' => null, 'nav' => true, 'centered' => false])
 
 <!DOCTYPE html>
 <html lang="es">
@@ -9,7 +9,7 @@
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen font-sans antialiased">
+<body class="flex min-h-dvh flex-col font-sans antialiased">
     @if ($nav)
         <header class="border-b border-border bg-bg">
             <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -32,7 +32,7 @@
         </header>
     @endif
 
-    <main class="mx-auto w-full max-w-6xl px-4 py-10">
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-10 {{ $centered ? 'flex flex-col justify-center' : '' }}">
         {{ $slot }}
     </main>
 
