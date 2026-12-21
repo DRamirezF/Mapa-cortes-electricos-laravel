@@ -25,6 +25,13 @@
 }
 
 @layer base {
+    /* Tailwind 4 deja los botones con cursor:default. Una sola regla global
+       les devuelve el puntero, en vez de repetir cursor-pointer en cada uno. */
+    button:not(:disabled),
+    [role='button']:not(:disabled) {
+        cursor: pointer;
+    }
+
     body {
         color: var(--color-text);
         background-color: var(--color-bg);

@@ -7,8 +7,19 @@
             @csrf
             <x-field name="name" label="Nombre" autocomplete="name" :value="is_string(old('name')) ? old('name') : ''" />
             <x-field name="email" label="Correo electrónico" type="email" autocomplete="username" :value="is_string(old('email')) ? old('email') : ''" />
-            <x-field name="password" label="Contraseña" type="password" autocomplete="new-password" />
-            <x-field name="password_confirmation" label="Confirmar contraseña" type="password" autocomplete="new-password" />
+            <div class="flex flex-col gap-2">
+                <x-field name="password" label="Contraseña" type="password" autocomplete="new-password" />
+                <div class="flex items-center justify-between gap-3">
+                    <p class="text-xs text-text-muted">Mínimo 8 caracteres.</p>
+                    <button type="button" data-password-toggle="password" aria-pressed="false" class="font-mono text-[11px] uppercase tracking-widest text-text-muted underline-offset-4 hover:underline focus-visible:underline">Mostrar</button>
+                </div>
+            </div>
+            <div class="flex flex-col gap-2">
+                <x-field name="password_confirmation" label="Confirmar contraseña" type="password" autocomplete="new-password" />
+                <div class="flex justify-end">
+                    <button type="button" data-password-toggle="password_confirmation" aria-pressed="false" class="font-mono text-[11px] uppercase tracking-widest text-text-muted underline-offset-4 hover:underline focus-visible:underline">Mostrar</button>
+                </div>
+            </div>
 
             <x-button type="submit" class="w-full">Crear cuenta</x-button>
         </form>

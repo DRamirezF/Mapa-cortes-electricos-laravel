@@ -6,7 +6,13 @@
         <form method="POST" action="{{ route('login.store') }}" novalidate class="mt-6 flex flex-col gap-4">
             @csrf
             <x-field name="email" label="Correo electrónico" type="email" autocomplete="username" :value="is_string(old('email')) ? old('email') : ''" />
-            <x-field name="password" label="Contraseña" type="password" autocomplete="current-password" />
+            <div class="flex flex-col gap-2">
+                <x-field name="password" label="Contraseña" type="password" autocomplete="current-password" />
+                <div class="flex items-center justify-between gap-3">
+                    <p class="text-xs text-text-muted">Mínimo 8 caracteres.</p>
+                    <button type="button" data-password-toggle="password" aria-pressed="false" class="font-mono text-[11px] uppercase tracking-widest text-text-muted underline-offset-4 hover:underline focus-visible:underline">Mostrar</button>
+                </div>
+            </div>
 
             <x-button type="submit" class="w-full">Entrar</x-button>
         </form>

@@ -178,6 +178,22 @@ class AuthViewsTest extends TestCase
         $this->assertStringContainsString('name="_token"', $logoutForm[1]);
     }
 
+    public function test_password_fields_offer_a_visibility_toggle_and_a_hint(): void
+    {
+        $login = $this->get('/login');
+
+        $login->assertOk();
+        $login->assertSee('data-password-toggle="password"', false);
+        $login->assertSee('Mínimo 8 caracteres', false);
+
+        $register = $this->get('/register');
+
+        $register->assertOk();
+        $register->assertSee('data-password-toggle="password"', false);
+        $register->assertSee('data-password-toggle="password_confirmation"', false);
+        $register->assertSee('Mínimo 8 caracteres', false);
+    }
+
     public function test_layout_centers_its_content_only_with_the_centered_prop(): void
     {
         $this->blade('<x-layouts.app><p>hola</p></x-layouts.app>')
