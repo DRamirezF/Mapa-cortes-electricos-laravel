@@ -3,7 +3,7 @@
         <h1 class="text-2xl font-semibold tracking-tight text-text">Crear cuenta</h1>
         <p class="mt-1 text-sm text-text-muted">Regístrate para reportar cortes eléctricos.</p>
 
-        <form method="POST" action="{{ route('register.store') }}" novalidate class="mt-6 flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.store') }}" novalidate data-required-form class="mt-6 flex flex-col gap-4">
             @csrf
             <x-field name="name" label="Nombre" autocomplete="name" :value="is_string(old('name')) ? old('name') : ''" />
             <x-field name="email" label="Correo electrónico" type="email" autocomplete="username" :value="is_string(old('email')) ? old('email') : ''" />

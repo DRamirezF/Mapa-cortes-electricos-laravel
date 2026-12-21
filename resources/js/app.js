@@ -9,6 +9,28 @@ const formatter = new Intl.DateTimeFormat('es', {
     timeZoneName: 'short',
 });
 
+// Formularios con envío deshabilitado hasta que todos sus campos tengan valor.
+// Es una mejora progresiva: sin JS el botón sigue activo y el servidor valida.
+document.querySelectorAll('[data-required-form]').forEach((form) => {
+    const button = form.querySelector('button[type="submit"]');
+    const fields = Array.from(form.querySelectorAll('input:not([type="hidden"])'));
+
+    if (! button || fields.length === 0) {
+        return;
+    }
+
+    const update = () => {
+        button.disabled = fields.some((field) => field.value.trim() === '');
+    };
+
+    fields.forEach((field) => {
+        field.addEventListener('input', update);
+        field.addEventListener('change', update);
+    });
+
+    update();
+});
+
 // Botones "Mostrar/Ocultar" de los campos de contraseña: alternan el tipo del
 // input y su texto accesible, sin estado en el servidor.
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {

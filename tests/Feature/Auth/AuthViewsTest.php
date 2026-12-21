@@ -67,6 +67,9 @@ class AuthViewsTest extends TestCase
         $response->assertSee('for="password_confirmation"', false);
         $response->assertSee('name="password_confirmation"', false);
 
+        // El botón de envío se deshabilita con JS hasta que los campos tengan valor.
+        $response->assertSee('data-required-form', false);
+
         // Both password fields ask the browser not to autofill an old one.
         $this->assertSame(2, substr_count((string) $response->getContent(), 'autocomplete="new-password"'));
         $this->assertSame(2, substr_count((string) $response->getContent(), 'type="password"'));
