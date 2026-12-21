@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -163,6 +164,18 @@ class AuthViewsTest extends TestCase
         $this->get('/login')->assertOk()->assertSee('<title>Iniciar sesión · '.$site.'</title>', false);
         $this->get('/register')->assertOk()->assertSee('<title>Crear cuenta · '.$site.'</title>', false);
         $this->view('errors.419')->assertSee('<title>Sesión expirada · '.$site.'</title>', false);
+    }
+
+    public function test_logout_form_includes_csrf_token(): void
+    {
+        $response = $this->actingAs(User::factory()->make())->get('/');
+
+        $response->assertOk();
+
+        preg_match('/<form\b[^>]*action="[^"]*\/logout"[^>]*>(.*?)<\/form>/s', (string) $response->getContent(), $logoutForm);
+
+        $this->assertNotEmpty($logoutForm, 'The home must render the logout form of the layout.');
+        $this->assertStringContainsString('name="_token"', $logoutForm[1]);
     }
 
     public static function authPages(): array
