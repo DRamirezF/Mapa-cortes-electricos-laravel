@@ -13,8 +13,8 @@
 
         <p class="mt-6 text-center text-sm text-text-muted">
             ¿No tienes cuenta?
-            <a href="{{ route('register') }}" class="mt-1 block text-text underline-offset-4 hover:underline focus-visible:underline">Regístrate</a>
+            <a href="{{ route('register') }}" class="mx-auto mt-1 block w-fit text-text underline-offset-4 hover:underline focus-visible:underline">Regístrate</a>
         </p>
-        <a href="{{ url('/') }}" class="mt-8 block text-center font-mono text-[11px] uppercase tracking-widest text-text-muted underline-offset-4 hover:underline focus-visible:underline">Volver al inicio</a>
+        <a href="{{ url('/') }}" class="mx-auto mt-8 block w-fit font-mono text-[11px] uppercase tracking-widest text-text-muted underline-offset-4 hover:underline focus-visible:underline">Volver al inicio</a>
     </x-card>
 </x-layouts.app>
