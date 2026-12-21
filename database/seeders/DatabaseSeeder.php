@@ -19,5 +19,9 @@ class DatabaseSeeder extends Seeder
             ['email' => 'test@example.com'],
             ['name' => 'Test User', 'password' => 'password'],
         );
+
+        if (app()->environment('local', 'testing')) {
+            $this->call(DemoOutagesSeeder::class);
+        }
     }
 }
