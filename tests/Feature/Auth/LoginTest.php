@@ -38,6 +38,16 @@ class LoginTest extends TestCase
         }
     }
 
+    public function test_seeded_demo_user_can_login(): void
+    {
+        $this->seed();
+
+        $this->post('/login', ['email' => 'test@example.com', 'password' => 'password'])
+            ->assertRedirect('/');
+
+        $this->assertAuthenticatedAs(User::where('email', 'test@example.com')->firstOrFail());
+    }
+
     public function test_login_requires_fields(): void
     {
         $this->from('/login')
