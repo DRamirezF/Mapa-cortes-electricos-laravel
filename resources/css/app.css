@@ -41,3 +41,20 @@
         background-size: 24px 24px;
     }
 }
+
+/* M08: mapa */
+.map-pin span {
+    box-sizing: border-box;
+    display: block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--color-bg);
+    border-radius: 50%;
+    background-color: var(--color-accent);
+}
+
+.map-outage-circle {
+    stroke: var(--color-accent);
+    fill: var(--color-accent);
+    fill-opacity: 0.15;
+}
