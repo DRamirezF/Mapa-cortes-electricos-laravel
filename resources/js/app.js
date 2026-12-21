@@ -104,6 +104,11 @@ document.querySelectorAll('[data-required-form]').forEach((form) => {
         field.addEventListener('change', refresh);
     });
 
+    // El autofill del navegador puede rellenar los campos sin disparar eventos:
+    // se recalcula al cargar la página y al entrar en cualquier campo.
+    window.addEventListener('load', refresh);
+    form.addEventListener('focusin', refresh);
+
     refresh();
 });
 
