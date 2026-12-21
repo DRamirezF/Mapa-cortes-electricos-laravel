@@ -193,7 +193,7 @@ El endpoint JSON devuelve solo: `id` público, `lat`, `lng`, `radius_m`, `starte
 
 **Sin «recordarme» (D42).** La pantalla no ofrece la casilla y no se añade cookie de recordado.
 
-**Doble envío (D63).** No hay JS propio ni se toca el `app.js` de M07. Los formularios son POST nativos con recarga completa; el registro tiene `unique` sobre el email y ambos POST tienen límite de 5/min, así que un doble envío no duplica cuentas ni escapa al límite: el segundo recibe error de validación o 429. Riesgo residual (R7): dos registros casi simultáneos podrían pasar ambos la comprobación `unique` y el segundo chocar con el índice de la base; eso da un error, nunca una cuenta duplicada.
+**Doble envío (D63, enmendada por D90 y D92).** Al enviar un formulario POST, `app.js` desactiva el botón y muestra «Enviando…»; si la navegación no ocurre, lo restaura a los 15 s, y `pageshow` lo recupera desde el bfcache. Es una mejora progresiva: sin JS el formulario funciona igual. Además, el registro tiene `unique` sobre el email y ambos POST tienen límite de 5/min, así que un doble envío no duplica cuentas ni escapa al límite: el segundo recibe error de validación o 429. Riesgo residual (R7): dos registros casi simultáneos desde pestañas distintas podrían pasar ambos la comprobación `unique` y el segundo chocar con el índice de la base; eso da un error, nunca una cuenta duplicada.
 
 **Consecuencias.** Hay que escribir las pantallas y mantener el límite de las dos rutas; el pin de Fortify se revisa ante avisos de seguridad; sin proxies configurados, el límite es global detrás de un balanceador.
 
@@ -283,7 +283,7 @@ WHERE status = 'active'
 - **Límites de solicitudes de auth:** 5 POST/min por IP en login y registro, con la clave solo en la IP; `X-Forwarded-For` se ignora salvo que `TRUSTED_PROXIES` declare un proxy propio (D60, D61).
 - **Redirección solo interna:** tras login y registro, el destino es `/` o la URL propia guardada por `intended()`; ningún `?redirect=` externo influye (S13, D43).
 - **Enumeración de usuarios:** el login da el mismo mensaje para email inexistente y clave incorrecta; el registro sí revela si un email existe (limitación documentada, S12), limitada a 5 intentos por minuto.
-- **Doble envío:** sin JS propio (D63); POST nativo, `unique` en el email y límite por IP. Riesgo residual R7: dos registros casi simultáneos pueden chocar con el índice (error, no cuenta duplicada).
+- **Doble envío:** estado «Enviando…» en el cliente (D90, D92), `unique` en el email y límite por IP. Riesgo residual R7: dos registros casi simultáneos desde pestañas distintas pueden chocar con el índice (error, no cuenta duplicada).
 - **Livewire, estado modificable por el cliente:** los IDs viajan con `#[Locked]` y cada acción llama `$this->authorize()` con la Policy **antes** de tocar el modelo. Hay tests que manipulan el estado del componente y esperan 403.
 - **Autorización en el servidor para todas las acciones** (Livewire, POST y JSON), no solo en `mount()` ni en el middleware de la ruta.
 - **Límites de abuso en la Action** (rate limit por usuario + máximo de activos con bloqueo de fila), iguales desde cualquier punto de entrada.

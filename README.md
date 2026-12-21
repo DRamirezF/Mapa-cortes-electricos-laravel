@@ -177,15 +177,14 @@ El resto de las variables está documentado en `.env.example`.
   una cuenta existe. Es consecuencia de pedir un registro claro con validación por campo;
   se mitiga con el límite de 5 intentos por minuto. El login, en cambio, no distingue email
   inexistente de contraseña incorrecta.
-- **Doble envío:** los formularios son POST nativos con recarga completa y sin JS propio.
-  No se duplican cuentas (el email es `unique`) ni se escapa del límite, pero un doble clic
-  puede mostrar un error de validación en vez de una segunda pantalla.
-- No hay estados de carga con JS en las pantallas de auth: el navegador muestra su propia
-  recarga.
+- **Doble envío:** al enviar, `app.js` desactiva el botón y muestra «Enviando…» (D90, D92);
+  si la navegación no ocurre, se restaura a los 15 s. El servidor además mantiene el email
+  `unique` y el límite de 5/min, así que tampoco se duplican cuentas ni se escapa del límite.
+  Desde dos pestañas a la vez sigue siendo posible chocar con el índice (R7: error, nunca
+  cuenta duplicada).
 - `Secure` queda apagado en local (HTTP) a propósito.
 
 ## Qué mejoraría con más tiempo
 
-- Protección de doble envío en el cliente (deshabilitar el botón) sin tocar el JS compartido.
 - Confirmación de email y recuperación de contraseña, si el enunciado lo pidiera.
 - Más pruebas de navegador (los tests son HTTP, no E2E).
