@@ -12,6 +12,6 @@
         @if ($hasError) aria-invalid="true" aria-describedby="{{ $name }}-error" @endif
         {{ $attributes->merge(['class' => 'rounded-[var(--radius)] border border-border bg-bg px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft']) }}>
     @error($name)
-        <p id="{{ $name }}-error" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
+        <p id="{{ $name }}-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
     @enderror
 </div>

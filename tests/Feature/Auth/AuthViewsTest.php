@@ -298,6 +298,95 @@ class AuthViewsTest extends TestCase
             ->assertSee('justify-center', false);
     }
 
+    public function test_login_page_marks_entrar_as_the_current_link(): void
+    {
+        $nav = $this->navHtml('/login');
+
+        $this->assertStringContainsString('aria-current="page"', $this->navLink($nav, 'Entrar'));
+        $this->assertStringNotContainsString('aria-current', $this->navLink($nav, 'Registro'));
+    }
+
+    public function test_register_page_marks_registro_as_the_current_link(): void
+    {
+        $nav = $this->navHtml('/register');
+
+        $this->assertStringContainsString('aria-current="page"', $this->navLink($nav, 'Registro'));
+        $this->assertStringNotContainsString('aria-current', $this->navLink($nav, 'Entrar'));
+    }
+
+    public function test_home_marks_inicio_as_the_current_link(): void
+    {
+        $nav = $this->navHtml('/');
+
+        $this->assertStringContainsString('aria-current="page"', $this->navLink($nav, 'Inicio'));
+    }
+
+    public function test_invalid_registration_announces_the_email_error(): void
+    {
+        $response = $this->from('/register')
+            ->followingRedirects()
+            ->post('/register', $this->validRegistration(['email' => 'no-es-un-email']));
+
+        $response->assertOk();
+
+        preg_match('/<p\b[^>]*\bid="email-error"[^>]*>/', (string) $response->getContent(), $container);
+
+        $this->assertNotEmpty($container, 'Falta el contenedor de error del email.');
+        $this->assertStringContainsString('role="alert"', $container[0]);
+    }
+
+    public function test_navigation_links_show_a_keyboard_focus_ring(): void
+    {
+        $guestNav = $this->navHtml('/');
+
+        foreach (['Inicio', 'Mapa', 'Entrar', 'Registro'] as $text) {
+            $this->assertStringContainsString(
+                'focus-visible:outline-accent',
+                $this->navLink($guestNav, $text),
+                "El enlace [{$text}] no muestra anillo de foco.",
+            );
+        }
+
+        $authNav = $this->navHtml('/', User::factory()->make());
+
+        foreach (['Inicio', 'Mapa', 'Mis reportes'] as $text) {
+            $this->assertStringContainsString(
+                'focus-visible:outline-accent',
+                $this->navLink($authNav, $text),
+                "El enlace [{$text}] no muestra anillo de foco.",
+            );
+        }
+
+        preg_match('/<button\b[^>]*>\s*Salir\s*<\/button>/', $authNav, $salir);
+
+        $this->assertNotEmpty($salir, 'Falta el botón [Salir] en el nav.');
+        $this->assertStringContainsString('focus-visible:outline-accent', $salir[0]);
+    }
+
+    private function navHtml(string $path, ?User $user = null): string
+    {
+        if ($user !== null) {
+            $this->actingAs($user);
+        }
+
+        $html = (string) $this->get($path)->assertOk()->getContent();
+
+        preg_match('/<nav\b[^>]*>(.*?)<\/nav>/s', $html, $nav);
+
+        $this->assertNotEmpty($nav, 'La página no renderiza el nav del layout.');
+
+        return $nav[0];
+    }
+
+    private function navLink(string $nav, string $text): string
+    {
+        preg_match('/<a\b[^>]*>\s*'.preg_quote($text, '/').'\s*<\/a>/', $nav, $link);
+
+        $this->assertNotEmpty($link, "Falta el enlace [{$text}] en el nav.");
+
+        return $link[0];
+    }
+
     public static function authPages(): array
     {
         return [

@@ -14,18 +14,21 @@
         <header class="border-b border-border bg-bg">
             <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <a href="{{ url('/') }}" class="font-mono text-sm font-semibold tracking-tight text-text">MAPA·CORTES</a>
+                @php
+                    $link = 'transition hover:text-text hover:font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+                @endphp
                 <div class="flex flex-wrap items-center gap-4 font-mono text-[11px] uppercase tracking-widest text-text-muted">
-                    <a href="{{ url('/') }}" class="transition hover:text-text hover:font-semibold">Inicio</a>
-                    <a href="{{ url('/mapa') }}" class="transition hover:text-text hover:font-semibold">Mapa</a>
+                    <a href="{{ url('/') }}" @if (request()->routeIs('home')) aria-current="page" @endif class="{{ $link }}">Inicio</a>
+                    <a href="{{ url('/mapa') }}" @if (request()->routeIs('outages.map')) aria-current="page" @endif class="{{ $link }}">Mapa</a>
                     @auth
-                        <a href="{{ url('/reports') }}" class="transition hover:text-text hover:font-semibold">Mis reportes</a>
+                        <a href="{{ url('/reports') }}" @if (request()->routeIs('reports.index')) aria-current="page" @endif class="{{ $link }}">Mis reportes</a>
                         <form method="POST" action="{{ url('/logout') }}">
                             @csrf
-                            <button type="submit" class="uppercase tracking-widest transition hover:text-text hover:font-semibold">Salir</button>
+                            <button type="submit" class="uppercase tracking-widest {{ $link }}">Salir</button>
                         </form>
                     @else
-                        <a href="{{ url('/login') }}" class="transition hover:text-text hover:font-semibold">Entrar</a>
-                        <a href="{{ url('/register') }}" class="transition hover:text-text hover:font-semibold">Registro</a>
+                        <a href="{{ url('/login') }}" @if (request()->routeIs('login')) aria-current="page" @endif class="{{ $link }}">Entrar</a>
+                        <a href="{{ url('/register') }}" @if (request()->routeIs('register')) aria-current="page" @endif class="{{ $link }}">Registro</a>
                     @endauth
                 </div>
             </nav>
