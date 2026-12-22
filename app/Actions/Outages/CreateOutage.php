@@ -50,7 +50,9 @@ final class CreateOutage
             // M04 hook: per-user rate limits and active-outage caps belong
             // here, inside the same transaction (D109).
 
-            return $outage;
+            // Return a usable model: lat/lng only exist with the coordinate
+            // aliases, and the caller (M09) should not have to re-query.
+            return Outage::withCoordinates()->findOrFail($outage->id);
         });
     }
 

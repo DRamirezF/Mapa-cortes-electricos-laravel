@@ -28,17 +28,15 @@ final class CloseOutage
             Gate::forUser($user)->authorize('close', $locked);
 
             // Idempotent: a second close must not move closed_at.
-            if ($locked->status === OutageStatus::Closed) {
-                return $locked;
+            if ($locked->status !== OutageStatus::Closed) {
+                // Only status and closed_at change: expires_at and location
+                // are left as they were.
+                $locked->status = OutageStatus::Closed;
+                $locked->closed_at = now()->toImmutable();
+                $locked->save();
             }
 
-            // Only status and closed_at change: expires_at and location are
-            // left as they were.
-            $locked->status = OutageStatus::Closed;
-            $locked->closed_at = now()->toImmutable();
-            $locked->save();
-
-            return $locked;
+            return Outage::withCoordinates()->findOrFail($locked->id);
         });
     }
 }

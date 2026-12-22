@@ -56,7 +56,9 @@ final class UpdateOutage
             $locked->expires_at = $expiresAt;
             $locked->save();
 
-            return $locked;
+            // The caller needs the coordinates too (the alias is not in the
+            // locked row).
+            return Outage::withCoordinates()->findOrFail($locked->id);
         });
     }
 
