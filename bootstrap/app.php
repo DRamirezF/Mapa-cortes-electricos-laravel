@@ -25,9 +25,16 @@ return Application::configure(basePath: dirname(__DIR__))
             // (message and Retry-After); Laravel's default handler still
             // applies. The inline message is M09's job: it catches
             // OutageLimitExceeded and calls addError('limit', ...).
-            // Assumption: `X-Livewire` is the Livewire 3 header; to confirm in M09.
-            if ($request->hasHeader('X-Livewire') || ! $request->expectsJson()) {
+            // The header Livewire sends is still to confirm in M09 (Livewire
+            // is not installed yet); this check is a best-effort guess.
+            if ($request->hasHeader('X-Livewire')) {
                 return null;
+            }
+
+            // Plain HTML form post: go back to the form with the message next
+            // to it instead of an error page (L161, REQ-14).
+            if (! $request->expectsJson()) {
+                return back()->withInput()->withErrors(['limit' => $e->userMessage()]);
             }
 
             $response = response()->json(['message' => $e->userMessage()], $e->status());

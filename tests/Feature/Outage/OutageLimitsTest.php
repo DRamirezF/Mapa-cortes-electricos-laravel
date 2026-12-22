@@ -14,6 +14,7 @@ use App\Models\Outage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -106,6 +107,22 @@ final class OutageLimitsTest extends TestCase
             'Llegaste al límite',
             (string) $response->getContent(),
         );
+    }
+
+    public function test_html_request_is_redirected_back_with_the_limit_error(): void
+    {
+        config(['outages.max_per_hour' => 4]);
+
+        Route::post('/_test/outages/html-limit', fn () => throw new TooManyOutages(retryAfter: 90))
+            ->middleware('web');
+
+        // from() pins the referer so back() has a deterministic target.
+        $this->from('/reports/create')
+            ->post('/_test/outages/html-limit')
+            ->assertRedirect('/reports/create')
+            ->assertSessionHasErrors([
+                'limit' => 'Llegaste al límite de 4 reportes por hora. Puedes volver a reportar en 2 minutos.',
+            ]);
     }
 
     public function test_json_rendering_of_active_limit(): void
@@ -220,6 +237,37 @@ final class OutageLimitsTest extends TestCase
         }
 
         $this->assertSame(0, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_invalid_limits_report_a_neutral_message_and_log_it(): void
+    {
+        Log::spy();
+        $user = User::factory()->create();
+        $action = new CreateOutage;
+        $neutral = 'No se pueden crear reportes en este momento.';
+
+        config(['outages.max_per_hour' => 0, 'outages.max_active' => 100]);
+
+        try {
+            $action->handle($user, $this->data());
+            $this->fail('Expected TooManyOutages to be thrown.');
+        } catch (TooManyOutages $e) {
+            // Never "Llegaste al límite de 0 reportes por hora".
+            $this->assertSame($neutral, $e->userMessage());
+        }
+
+        config(['outages.max_per_hour' => 100, 'outages.max_active' => 0]);
+
+        try {
+            $action->handle($user, $this->data());
+            $this->fail('Expected TooManyActiveOutages to be thrown.');
+        } catch (TooManyActiveOutages $e) {
+            // Never "Ya tienes 0 cortes activos".
+            $this->assertSame($neutral, $e->userMessage());
+        }
+
+        // The operator, not the user, gets the misconfiguration details.
+        Log::shouldHaveReceived('error')->twice();
     }
 
     public function test_hourly_limit_counts_only_successful_creations(): void
@@ -358,11 +406,28 @@ final class OutageLimitsTest extends TestCase
         $this->assertSame(2, Outage::where('user_id', $user->id)->count());
     }
 
+    public function test_expired_outage_frees_a_slot(): void
+    {
+        config(['outages.max_per_hour' => 100, 'outages.max_active' => 1]);
+        $user = User::factory()->create();
+        $action = new CreateOutage;
+
+        $action->handle($user, $this->data());
+
+        // Past the 72-hour ceiling the first outage is no longer active (REQ-12).
+        $this->travel(72)->hours();
+
+        $action->handle($user, $this->data());
+
+        $this->assertSame(2, Outage::where('user_id', $user->id)->count());
+        $this->assertSame(1, Outage::where('user_id', $user->id)->active()->count());
+    }
+
     /**
      * Loads config/outages.php with a controlled environment and restores the
      * real one afterwards, so the result never depends on the local .env.
-     * Laravel's env() reads $_SERVER, $_ENV and getenv(), so all three are
-     * sanitized before requiring the file again.
+     * Laravel reads environment values from $_SERVER, $_ENV and the process
+     * environment, so all three are sanitized before requiring the file again.
      *
      * @param  array<string, string>  $env
      * @return array<string, mixed>

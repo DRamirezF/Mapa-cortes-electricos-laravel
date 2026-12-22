@@ -11,6 +11,7 @@ use App\Exceptions\Outages\TooManyOutages;
 use App\Models\Outage;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -32,12 +33,21 @@ final class CreateOutage
             // D133: an invalid configuration fails closed. The guards are
             // explicit on purpose: they must not depend on how the limiter
             // treats a maximum of zero (the first attempt passes) or on the
-            // count comparison.
+            // count comparison. The user gets a neutral message; the real
+            // numbers go to the operator log.
             if ($maxPerHour < 1) {
+                Log::error('Invalid outages.max_per_hour configuration; rejecting creation.', [
+                    'max_per_hour' => $maxPerHour,
+                ]);
+
                 throw new TooManyOutages(retryAfter: 3600);
             }
 
             if ($maxActive < 1) {
+                Log::error('Invalid outages.max_active configuration; rejecting creation.', [
+                    'max_active' => $maxActive,
+                ]);
+
                 throw new TooManyActiveOutages;
             }
 

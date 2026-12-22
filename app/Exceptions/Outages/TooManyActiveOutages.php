@@ -17,6 +17,12 @@ final class TooManyActiveOutages extends OutageLimitExceeded
     public function userMessage(): string
     {
         $limit = (int) config('outages.max_active');
+
+        // D133: never tell the user "you have 0 active outages".
+        if ($limit < 1) {
+            return self::INVALID_CONFIG_MESSAGE;
+        }
+
         $outages = $limit === 1 ? 'corte activo' : 'cortes activos';
 
         return "Ya tienes {$limit} {$outages}. Cierra uno antes de crear otro.";

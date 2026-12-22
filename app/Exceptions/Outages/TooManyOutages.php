@@ -17,6 +17,12 @@ final class TooManyOutages extends OutageLimitExceeded
     public function userMessage(): string
     {
         $limit = (int) config('outages.max_per_hour');
+
+        // D133: with an invalid limit say nothing about a "limit of 0".
+        if ($limit < 1) {
+            return self::INVALID_CONFIG_MESSAGE;
+        }
+
         $reports = $limit === 1 ? 'reporte' : 'reportes';
         $minutes = (int) ceil($this->retryAfter / 60);
         $wait = $minutes === 1 ? '1 minuto' : "{$minutes} minutos";
