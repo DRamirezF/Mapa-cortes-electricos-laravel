@@ -6,7 +6,9 @@ namespace Tests\Feature\Outage;
 
 use App\Actions\Outages\CloseOutage;
 use App\Actions\Outages\CreateOutage;
+use App\Actions\Outages\UpdateOutage;
 use App\Data\OutageData;
+use App\Data\OutageUpdateData;
 use App\Enums\OutageStatus;
 use App\Exceptions\Outages\OutageLimitsMisconfigured;
 use App\Exceptions\Outages\TooManyActiveOutages;
@@ -425,6 +427,37 @@ final class OutageLimitsTest extends TestCase
         }
 
         $this->assertSame(1, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_editing_does_not_consume_or_restore_hourly_quota(): void
+    {
+        config(['outages.max_per_hour' => 2, 'outages.max_active' => 10]);
+        $user = User::factory()->create();
+        $action = new CreateOutage;
+
+        // First creation consumes 1 of the 2 hourly slots.
+        $outage = $action->handle($user, $this->data());
+
+        // Editing must touch neither the counter nor the stored rows' quota.
+        (new UpdateOutage)->handle($user, $outage, OutageUpdateData::fromArray([
+            'duration_type' => 'fixed',
+            'hours' => 1,
+            'radius_km' => 3.0,
+            'description' => 'Corte editado',
+        ]));
+
+        // Still one slot left: this passes only if the edit did not hit().
+        $action->handle($user, $this->data());
+
+        // And it is exhausted: this throws only if the edit did not clear().
+        try {
+            $action->handle($user, $this->data());
+            $this->fail('Expected TooManyOutages to be thrown.');
+        } catch (TooManyOutages $e) {
+            $this->assertGreaterThan(0, $e->retryAfterSeconds());
+        }
+
+        $this->assertSame(2, Outage::where('user_id', $user->id)->count());
     }
 
     public function test_closing_an_active_outage_frees_a_slot(): void
