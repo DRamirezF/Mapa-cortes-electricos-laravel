@@ -10,6 +10,7 @@ use App\Models\Outage;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 final class CloseOutageTest extends TestCase
@@ -105,6 +106,27 @@ final class CloseOutageTest extends TestCase
         $this->freezeSecond();
         $owner = User::factory()->create();
         $outage = Outage::factory()->expired()->for($owner)->create();
+        $before = $this->snapshot($outage);
+
+        $this->assertRejected(fn () => $this->close($owner, $outage), AuthorizationException::class);
+
+        $this->assertSame($before, $this->snapshot($outage));
+    }
+
+    public function test_the_locked_row_is_rechecked_after_a_concurrent_expiry(): void
+    {
+        $this->freezeSecond();
+        $owner = User::factory()->create();
+        $outage = Outage::factory()->active()->for($owner)->create([
+            'created_at' => now()->subHours(2),
+            'expires_at' => now()->addHours(4),
+        ]);
+
+        // The in-memory instance still looks active, but the stored row has
+        // expired meanwhile: only the re-read under lock can see it (D112).
+        DB::update('update outages set expires_at = ? where id = ?', [now()->subMinute()->toDateTimeString(), $outage->id]);
+
+        $this->assertTrue($outage->isActive());
         $before = $this->snapshot($outage);
 
         $this->assertRejected(fn () => $this->close($owner, $outage), AuthorizationException::class);
