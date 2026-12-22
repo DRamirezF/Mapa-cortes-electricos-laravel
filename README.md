@@ -35,6 +35,7 @@ Abrí <http://localhost:8080>.
 - La `APP_KEY` no se configura a mano: en el primer arranque el entrypoint genera una y la
   guarda en el volumen `app-key`, que comparten `app`, `worker` y `scheduler`.
 - El puerto 8080 lo publica el servicio `web` (Nginx) en `docker-compose.yml`.
+- PostGIS se habilita en `docker/postgres/init.sql` para las bases `mapa` y `testing`; sin esa extensión la migración de `outages` falla (D125).
 - `up -d --build` es obligatorio después de tocar `resources/`, `composer.json` o el
   `Dockerfile`: los assets compilados y `vendor` viven dentro de la imagen.
 
