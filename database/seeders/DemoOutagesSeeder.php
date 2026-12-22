@@ -16,6 +16,13 @@ final class DemoOutagesSeeder extends Seeder
 {
     public function run(): void
     {
+        // DatabaseSeeder already checks the environment, but running this
+        // seeder directly (db:seed --class=...) must not create a user with a
+        // public password in production.
+        if (! app()->environment('local', 'testing')) {
+            return;
+        }
+
         $user = User::firstOrCreate(
             ['email' => 'demo@example.com'],
             ['name' => 'Usuario demo', 'password' => 'password'],

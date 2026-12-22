@@ -51,6 +51,7 @@ final class OutageStateTest extends TestCase
         $this->assertArrayHasKey('lat', $json);
         $this->assertArrayHasKey('lng', $json);
         $this->assertArrayNotHasKey('location', $json);
+        $this->assertArrayNotHasKey('user_id', $json);
     }
 
     public function test_reading_coordinates_without_the_scope_fails_loud(): void

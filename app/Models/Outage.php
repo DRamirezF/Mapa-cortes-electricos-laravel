@@ -34,11 +34,13 @@ class Outage extends Model
     use HasFactory, HasUlids;
 
     /**
-     * The EWKB of the geography column must never reach a JSON payload.
+     * Neither the EWKB of the geography column nor the owner's id may reach a
+     * JSON payload. Hiding user_id does not affect the Policy: it reads the
+     * attribute, not the serialized array.
      *
      * @var list<string>
      */
-    protected $hidden = ['location'];
+    protected $hidden = ['location', 'user_id'];
 
     /**
      * user_id, status, expires_at, closed_at and location are set by the
