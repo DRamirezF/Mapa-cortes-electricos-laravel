@@ -4,16 +4,44 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Outage;
 
+use App\Actions\Outages\CreateOutage;
+use App\Data\OutageData;
+use App\Enums\OutageStatus;
 use App\Exceptions\Outages\TooManyActiveOutages;
 use App\Exceptions\Outages\TooManyOutages;
+use App\Models\Outage;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 final class OutageLimitsTest extends TestCase
 {
+    use RefreshDatabase;
+
     /** @var list<string> */
     private const ENV_KEYS = ['OUTAGES_MAX_PER_HOUR', 'OUTAGES_MAX_ACTIVE'];
+
+    public function test_hourly_limit_is_enforced(): void
+    {
+        config(['outages.max_per_hour' => 2, 'outages.max_active' => 100]);
+        $user = User::factory()->create();
+        $action = new CreateOutage;
+
+        $action->handle($user, $this->data());
+        $action->handle($user, $this->data());
+
+        try {
+            $action->handle($user, $this->data());
+            $this->fail('Expected TooManyOutages to be thrown.');
+        } catch (TooManyOutages $e) {
+            $this->assertGreaterThan(0, $e->retryAfterSeconds());
+            $this->assertNotSame('', $e->userMessage());
+        }
+
+        $this->assertSame(2, Outage::where('user_id', $user->id)->count());
+    }
 
     public function test_limits_have_default_values(): void
     {
@@ -100,6 +128,97 @@ final class OutageLimitsTest extends TestCase
             ->assertJson([
                 'message' => 'Ya tienes 1 corte activo. Cierra uno antes de crear otro.',
             ]);
+    }
+
+    /**
+     * A payload shaped like the validated array the form/API would hand over.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function data(array $overrides = []): OutageData
+    {
+        return OutageData::fromArray([
+            'lat' => -34.6037,
+            'lng' => -58.3816,
+            'radius_km' => 5.0,
+            'duration_type' => 'fixed',
+            'hours' => 6,
+            'description' => 'Corte de prueba',
+            ...$overrides,
+        ]);
+    }
+
+    public function test_max_active_is_enforced(): void
+    {
+        config(['outages.max_per_hour' => 100, 'outages.max_active' => 2]);
+        $user = User::factory()->create();
+        Outage::factory()->active()->count(2)->for($user)->create();
+
+        try {
+            (new CreateOutage)->handle($user, $this->data());
+            $this->fail('Expected TooManyActiveOutages to be thrown.');
+        } catch (TooManyActiveOutages) {
+            // Expected: the third active outage is rejected.
+        }
+
+        $this->assertSame(2, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_rejected_by_active_limit_does_not_consume_hourly_quota(): void
+    {
+        config(['outages.max_per_hour' => 2, 'outages.max_active' => 1]);
+        $user = User::factory()->create();
+        $action = new CreateOutage;
+
+        $first = $action->handle($user, $this->data());
+
+        try {
+            $action->handle($user, $this->data());
+            $this->fail('Expected TooManyActiveOutages to be thrown.');
+        } catch (TooManyActiveOutages) {
+            // Expected: rejected by the active cap, not by the hourly limit.
+        }
+
+        // Free the active slot without touching the hourly counter.
+        $first->forceFill(['status' => OutageStatus::Closed, 'closed_at' => now()])->save();
+
+        // With max_per_hour = 2 this only passes if the rejected attempt did
+        // not call hit(): otherwise the counter is at 2 and this throws.
+        $action->handle($user, $this->data());
+
+        $this->assertSame(2, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_zero_hourly_limit_fails_closed(): void
+    {
+        config(['outages.max_per_hour' => 0, 'outages.max_active' => 100]);
+        $user = User::factory()->create();
+
+        try {
+            (new CreateOutage)->handle($user, $this->data());
+            $this->fail('Expected TooManyOutages to be thrown.');
+        } catch (TooManyOutages $e) {
+            // A zero wait would mean "retry now" only to be rejected again:
+            // the guard reports a full window instead (D133).
+            $this->assertGreaterThan(0, $e->retryAfterSeconds());
+        }
+
+        $this->assertSame(0, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_zero_limit_fails_closed(): void
+    {
+        config(['outages.max_per_hour' => 100, 'outages.max_active' => 0]);
+        $user = User::factory()->create();
+
+        try {
+            (new CreateOutage)->handle($user, $this->data());
+            $this->fail('Expected TooManyActiveOutages to be thrown.');
+        } catch (TooManyActiveOutages) {
+            // Expected: a zero cap rejects every creation (D133).
+        }
+
+        $this->assertSame(0, Outage::where('user_id', $user->id)->count());
     }
 
     /**
