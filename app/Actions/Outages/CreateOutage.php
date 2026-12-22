@@ -6,9 +6,14 @@ namespace App\Actions\Outages;
 
 use App\Data\OutageData;
 use App\Enums\OutageStatus;
+use App\Exceptions\Outages\OutageLimitsMisconfigured;
+use App\Exceptions\Outages\TooManyActiveOutages;
+use App\Exceptions\Outages\TooManyOutages;
 use App\Models\Outage;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Creates an outage from an already validated payload (D95, D97).
@@ -17,7 +22,50 @@ final class CreateOutage
 {
     public function handle(User $user, OutageData $data): Outage
     {
-        return DB::transaction(function () use ($user, $data): Outage {
+        $maxPerHour = (int) config('outages.max_per_hour');
+        $maxActive = (int) config('outages.max_active');
+
+        return DB::transaction(function () use ($user, $data, $maxPerHour, $maxActive): Outage {
+            // Serialize submissions per user: the second request must see the
+            // first one's attempts and rows (D12, D129, REQ-11).
+            $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $key = "outages:create:{$locked->id}";
+
+            // D133: an invalid configuration fails closed. The guards are
+            // explicit on purpose: they must not depend on how the limiter
+            // treats a maximum of zero (the first attempt passes) or on the
+            // count comparison. The user gets a neutral message; the real
+            // numbers go to the operator log. D134: it is a permanent error,
+            // so it is a 503 without Retry-After, never "wait one hour".
+            if ($maxPerHour < 1) {
+                Log::error('Invalid outages.max_per_hour configuration; rejecting creation.', [
+                    'max_per_hour' => $maxPerHour,
+                ]);
+
+                throw new OutageLimitsMisconfigured;
+            }
+
+            if ($maxActive < 1) {
+                Log::error('Invalid outages.max_active configuration; rejecting creation.', [
+                    'max_active' => $maxActive,
+                ]);
+
+                throw new OutageLimitsMisconfigured;
+            }
+
+            if (RateLimiter::tooManyAttempts($key, $maxPerHour)) {
+                // availableIn() can be 0 at the window edge: Retry-After: 0
+                // would say "retry now" while the limiter still blocks.
+                throw new TooManyOutages(retryAfter: max(1, RateLimiter::availableIn($key)));
+            }
+
+            // D110: there is no User::outages(); count through the model and
+            // the active() scope, never status alone (REQ-09). The lock above
+            // serializes the count with the insert (REQ-11).
+            if (Outage::where('user_id', $locked->id)->active()->count() >= $maxActive) {
+                throw new TooManyActiveOutages;
+            }
+
             $now = now()->toImmutable();
 
             $outage = new Outage([
@@ -47,12 +95,15 @@ final class CreateOutage
             // must not write it back over the real point.
             unset($outage->location);
 
-            // M04 hook: per-user rate limits and active-outage caps belong
-            // here, inside the same transaction (D109).
-
             // Return a usable model: lat/lng only exist with the coordinate
             // aliases, and the caller (M09) should not have to re-query.
-            return Outage::withCoordinates()->findOrFail($outage->id);
+            $created = Outage::withCoordinates()->findOrFail($outage->id);
+
+            // Only a successful creation consumes quota (D26, REQ-05), and the
+            // hit stays inside the lock so a concurrent request sees it (D129).
+            RateLimiter::hit($key, 3600);
+
+            return $created;
         });
     }
 
