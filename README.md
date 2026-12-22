@@ -40,15 +40,14 @@ Abrí <http://localhost:8080>.
 
 ## Credenciales de demostración
 
-El seeder crea dos usuarios de ejemplo (en local y testing):
+El seeder crea dos usuarios de ejemplo:
 
 | Email | Contraseña |
 |---|---|
 | `test@example.com` | `password` |
 | `demo@example.com` | `password` |
 
-El usuario `demo@example.com` viene con tres cortes de ejemplo: uno activo, uno
-«Hasta que lo cierre» y uno ya cerrado.
+`demo@example.com` (y sus cortes de ejemplo) solo existe en local y testing; `test@example.com` se crea en todos los entornos. El usuario demo viene con tres cortes: uno activo, uno «Hasta que lo cierre» y uno ya cerrado.
 
 Entrá en <http://localhost:8080/login>. También podés crear tu propia cuenta en
 <http://localhost:8080/register>.
