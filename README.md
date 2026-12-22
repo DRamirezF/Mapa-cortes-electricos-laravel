@@ -35,16 +35,20 @@ Abrí <http://localhost:8080>.
 - La `APP_KEY` no se configura a mano: en el primer arranque el entrypoint genera una y la
   guarda en el volumen `app-key`, que comparten `app`, `worker` y `scheduler`.
 - El puerto 8080 lo publica el servicio `web` (Nginx) en `docker-compose.yml`.
+- PostGIS se habilita en `docker/postgres/init.sql` para las bases `mapa` y `testing`; sin esa extensión la migración de `outages` falla (D125).
 - `up -d --build` es obligatorio después de tocar `resources/`, `composer.json` o el
   `Dockerfile`: los assets compilados y `vendor` viven dentro de la imagen.
 
 ## Credenciales de demostración
 
-El seeder crea un usuario de ejemplo:
+El seeder crea dos usuarios de ejemplo:
 
 | Email | Contraseña |
 |---|---|
 | `test@example.com` | `password` |
+| `demo@example.com` | `password` |
+
+`demo@example.com` (y sus cortes de ejemplo) solo existe en local y testing; `test@example.com` se crea en todos los entornos. El usuario demo viene con tres cortes: uno activo, uno «Hasta que lo cierre» y uno ya cerrado.
 
 Entrá en <http://localhost:8080/login>. También podés crear tu propia cuenta en
 <http://localhost:8080/register>.

@@ -1,0 +1,168 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\DurationType;
+use App\Enums\OutageStatus;
+use App\Support\OutageRules;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
+use LogicException;
+
+/**
+ * @property string $id
+ * @property int $user_id
+ * @property int $radius_m
+ * @property DurationType $duration_type
+ * @property OutageStatus $status
+ * @property string|null $description
+ * @property CarbonImmutable $expires_at
+ * @property CarbonImmutable|null $closed_at
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
+ */
+class Outage extends Model
+{
+    use HasFactory, HasUlids;
+
+    /**
+     * Neither the EWKB of the geography column nor the owner's id may reach a
+     * JSON payload. Hiding user_id does not affect the Policy: it reads the
+     * attribute, not the serialized array.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['location', 'user_id'];
+
+    /**
+     * user_id, status, expires_at, closed_at and location are set by the
+     * Actions, never mass-assigned from a request (S05).
+     *
+     * @var list<string>
+     */
+    protected $fillable = ['description', 'radius_m', 'duration_type'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'duration_type' => DurationType::class,
+            'status' => OutageStatus::class,
+            'expires_at' => 'immutable_datetime',
+            'closed_at' => 'immutable_datetime',
+            // Immutable timestamps too: the Actions do date arithmetic on
+            // created_at (72-hour ceiling) and a mutable Carbon would be
+            // changed in place.
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * "Active" is defined by the query, not by the persisted status: an
+     * outage whose scheduler run is late is still excluded (D04, T12).
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $this->applyActive($query);
+    }
+
+    /**
+     * Active outages whose circle covers the given point (D05, T17).
+     *
+     * ST_MakePoint takes (lng, lat) and needs an explicit SRID before the
+     * cast to geography (T19).
+     *
+     * Double filter, same idea as ADR 02: the constant maximum radius lets
+     * the GiST index prefilter by bounding box; the per-row radius is the
+     * exact check. With only the per-row predicate the planner cannot use
+     * the index at all (verified with EXPLAIN on 100k rows).
+     */
+    public function scopeCovering(Builder $query, float $lat, float $lng): void
+    {
+        $this->applyActive($query);
+
+        $query->whereRaw(
+            'ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
+                AND ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, radius_m)',
+            [$lng, $lat, OutageRules::MAX_RADIUS_M, $lng, $lat],
+        );
+    }
+
+    /**
+     * Explicit projection with the coordinates as aliases (D105, SQL-01).
+     * It is meant to be the projection of the query; a narrower one (the
+     * public map) can select its own columns plus the same aliases.
+     */
+    public function scopeWithCoordinates(Builder $query): void
+    {
+        $query->select([
+            'outages.id',
+            'outages.user_id',
+            'outages.location',
+            'outages.radius_m',
+            'outages.duration_type',
+            'outages.status',
+            'outages.description',
+            'outages.expires_at',
+            'outages.closed_at',
+            'outages.created_at',
+            'outages.updated_at',
+            DB::raw('ST_Y(outages.location::geometry) as lat'),
+            DB::raw('ST_X(outages.location::geometry) as lng'),
+        ]);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === OutageStatus::Active && $this->expires_at->isFuture();
+    }
+
+    protected function lat(): Attribute
+    {
+        return Attribute::get(fn (): float => $this->coordinate('lat'));
+    }
+
+    protected function lng(): Attribute
+    {
+        return Attribute::get(fn (): float => $this->coordinate('lng'));
+    }
+
+    /**
+     * Fail loud instead of returning null when the query did not select the
+     * coordinate aliases: a silent null would reach the map as a missing pin.
+     */
+    private function coordinate(string $name): float
+    {
+        if (! array_key_exists($name, $this->attributes)) {
+            throw new LogicException('Las coordenadas se leen con Outage::withCoordinates().');
+        }
+
+        return (float) $this->attributes[$name];
+    }
+
+    /**
+     * Shared by scopeActive and scopeCovering so the definition of "active"
+     * lives in one place (D04).
+     */
+    private function applyActive(Builder $query): void
+    {
+        $query->where('status', OutageStatus::Active)
+            ->where('expires_at', '>', now());
+    }
+}

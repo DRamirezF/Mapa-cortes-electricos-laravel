@@ -132,10 +132,11 @@ Notas de modelado:
 | Índice | Tipo | Para qué |
 |---|---|---|
 | `id` | PK (ULID) | Rutas y JSON |
-| `user_id` | B-tree (FK) | «Mis reportes», límite de activos |
-| `location` | **GiST** | Filtro por área visible (`ST_DWithin`) |
+| `user_id` | FK (sin índice suelto: lo cubren los compuestos) | Integridad referencial |
+| `location` | **GiST** (`outages_location_gist`) | Filtro por área visible y proximidad (`ST_DWithin`) |
 | `(status, expires_at)` | B-tree compuesto | Scope `active()` del mapa público y la expiración |
 | `(user_id, status)` | B-tree compuesto | Conteo de activos por usuario |
+| `(user_id, created_at)` | B-tree compuesto | «Mis reportes» paginado |
 
 Tablas de infraestructura: `failed_jobs`. Las sesiones, la caché y las colas viven en Redis (no hay tablas `sessions`, `cache` ni `jobs`).
 
