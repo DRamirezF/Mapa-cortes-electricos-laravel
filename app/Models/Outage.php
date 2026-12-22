@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\DurationType;
 use App\Enums\OutageStatus;
+use App\Support\OutageRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -84,14 +85,20 @@ class Outage extends Model
      *
      * ST_MakePoint takes (lng, lat) and needs an explicit SRID before the
      * cast to geography (T19).
+     *
+     * Double filter, same idea as ADR 02: the constant maximum radius lets
+     * the GiST index prefilter by bounding box; the per-row radius is the
+     * exact check. With only the per-row predicate the planner cannot use
+     * the index at all (verified with EXPLAIN on 100k rows).
      */
     public function scopeCovering(Builder $query, float $lat, float $lng): void
     {
         $this->applyActive($query);
 
         $query->whereRaw(
-            'ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, radius_m)',
-            [$lng, $lat],
+            'ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
+                AND ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, radius_m)',
+            [$lng, $lat, OutageRules::MAX_RADIUS_M, $lng, $lat],
         );
     }
 

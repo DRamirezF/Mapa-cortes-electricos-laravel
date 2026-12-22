@@ -17,6 +17,12 @@ final class OutageRules
 
     public const MAX_RADIUS_KM = 25.0;
 
+    /**
+     * Derived, not duplicated: the spatial prefilter needs the maximum radius
+     * in metres (a float, since constant expressions cannot cast).
+     */
+    public const MAX_RADIUS_M = self::MAX_RADIUS_KM * 1000;
+
     public const MIN_HOURS = 1;
 
     public const MAX_HOURS = 72;
