@@ -126,13 +126,14 @@ final class OutageRulesTest extends TestCase
         ];
     }
 
-    public function test_update_rules_have_no_coordinates_and_no_hours_range(): void
+    public function test_update_rules_have_no_coordinates_and_a_signed_hours_range(): void
     {
         $rules = OutageRules::updateRules();
 
         $this->assertArrayNotHasKey('lat', $rules);
         $this->assertArrayNotHasKey('lng', $rules);
         $this->assertContains('required_if:duration_type,fixed', $rules['hours']);
+        $this->assertContains('between:-72,72', $rules['hours']);
         $this->assertNotContains('between:1,72', $rules['hours']);
     }
 
@@ -145,6 +146,39 @@ final class OutageRulesTest extends TestCase
         ], OutageRules::updateRules(), OutageRules::messages());
 
         $this->assertTrue($validator->passes(), (string) $validator->errors()->toJson());
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    #[DataProvider('updateHoursBoundaries')]
+    public function test_update_rules_bound_hours_on_both_sides(array $payload, bool $passes): void
+    {
+        $validator = Validator::make($payload, OutageRules::updateRules(), OutageRules::messages());
+
+        $this->assertSame($passes, $validator->passes(), (string) $validator->errors()->toJson());
+
+        if (! $passes) {
+            $this->assertArrayHasKey('hours', $validator->errors()->toArray());
+        }
+    }
+
+    /**
+     * The floor and the ceiling against the stored row are the Action's job;
+     * this only pins the syntactic range of the signed delta.
+     *
+     * @return array<string, array{array<string, mixed>, bool}>
+     */
+    public static function updateHoursBoundaries(): array
+    {
+        $base = ['radius_km' => 5, 'duration_type' => 'fixed'];
+
+        return [
+            'lower bound' => [[...$base, 'hours' => -72], true],
+            'upper bound' => [[...$base, 'hours' => 72], true],
+            'below the lower bound' => [[...$base, 'hours' => -73], false],
+            'above the upper bound' => [[...$base, 'hours' => 73], false],
+        ];
     }
 
     public function test_outage_data_converts_radius_to_meters(): void

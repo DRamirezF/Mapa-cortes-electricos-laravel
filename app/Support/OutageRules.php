@@ -47,9 +47,9 @@ final class OutageRules
     }
 
     /**
-     * Rules for editing an outage: no coordinates, and hours has no fixed
-     * range because a signed delta is allowed (D24, D106). The floor and the
-     * ceiling are checked by the Action against the stored row.
+     * Rules for editing an outage: no coordinates, and hours is a signed delta
+     * bounded by the same 72-hour window (D24, D106). The floor and the
+     * ceiling against the stored row are checked by the Action.
      *
      * @return array<string, array<int, mixed>>
      */
@@ -58,7 +58,7 @@ final class OutageRules
         return [
             'radius_km' => ['required', 'numeric', sprintf('between:%s,%s', self::MIN_RADIUS_KM, self::MAX_RADIUS_KM)],
             'duration_type' => ['required', Rule::enum(DurationType::class)],
-            'hours' => ['nullable', 'integer', 'required_if:duration_type,fixed'],
+            'hours' => ['nullable', 'integer', sprintf('between:%d,%d', -self::MAX_HOURS, self::MAX_HOURS), 'required_if:duration_type,fixed'],
             'description' => ['nullable', 'string', 'max:'.self::MAX_DESCRIPTION],
         ];
     }
