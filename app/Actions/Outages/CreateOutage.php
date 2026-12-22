@@ -6,6 +6,7 @@ namespace App\Actions\Outages;
 
 use App\Data\OutageData;
 use App\Enums\OutageStatus;
+use App\Exceptions\Outages\OutageLimitsMisconfigured;
 use App\Exceptions\Outages\TooManyActiveOutages;
 use App\Exceptions\Outages\TooManyOutages;
 use App\Models\Outage;
@@ -34,13 +35,14 @@ final class CreateOutage
             // explicit on purpose: they must not depend on how the limiter
             // treats a maximum of zero (the first attempt passes) or on the
             // count comparison. The user gets a neutral message; the real
-            // numbers go to the operator log.
+            // numbers go to the operator log. D134: it is a permanent error,
+            // so it is a 503 without Retry-After, never "wait one hour".
             if ($maxPerHour < 1) {
                 Log::error('Invalid outages.max_per_hour configuration; rejecting creation.', [
                     'max_per_hour' => $maxPerHour,
                 ]);
 
-                throw new TooManyOutages(retryAfter: 3600);
+                throw new OutageLimitsMisconfigured;
             }
 
             if ($maxActive < 1) {
@@ -48,7 +50,7 @@ final class CreateOutage
                     'max_active' => $maxActive,
                 ]);
 
-                throw new TooManyActiveOutages;
+                throw new OutageLimitsMisconfigured;
             }
 
             if (RateLimiter::tooManyAttempts($key, $maxPerHour)) {

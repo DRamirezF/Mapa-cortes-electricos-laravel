@@ -16,6 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Domain rejections are expected answers, not failures: they must not
+        // fill the error log (D134 keeps the misconfiguration log explicit in
+        // the action instead).
+        $exceptions->dontReport(OutageLimitExceeded::class);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
@@ -31,18 +36,20 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            // api/* is JSON even without an Accept header (shouldRenderJsonWhen
+            // above): back() has no session to redirect to there.
+            if ($request->is('api/*') || $request->expectsJson()) {
+                $response = response()->json(['message' => $e->userMessage()], $e->status());
+
+                if ($e->retryAfterSeconds() !== null) {
+                    $response->header('Retry-After', (string) $e->retryAfterSeconds());
+                }
+
+                return $response;
+            }
+
             // Plain HTML form post: go back to the form with the message next
             // to it instead of an error page (L161, REQ-14).
-            if (! $request->expectsJson()) {
-                return back()->withInput()->withErrors(['limit' => $e->userMessage()]);
-            }
-
-            $response = response()->json(['message' => $e->userMessage()], $e->status());
-
-            if ($e->retryAfterSeconds() !== null) {
-                $response->header('Retry-After', (string) $e->retryAfterSeconds());
-            }
-
-            return $response;
+            return back()->withInput()->withErrors(['limit' => $e->userMessage()]);
         });
     })->create();

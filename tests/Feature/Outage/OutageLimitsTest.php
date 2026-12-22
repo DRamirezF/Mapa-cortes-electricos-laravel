@@ -8,6 +8,7 @@ use App\Actions\Outages\CloseOutage;
 use App\Actions\Outages\CreateOutage;
 use App\Data\OutageData;
 use App\Enums\OutageStatus;
+use App\Exceptions\Outages\OutageLimitsMisconfigured;
 use App\Exceptions\Outages\TooManyActiveOutages;
 use App\Exceptions\Outages\TooManyOutages;
 use App\Models\Outage;
@@ -94,6 +95,12 @@ final class OutageLimitsTest extends TestCase
     {
         config(['outages.max_per_hour' => 4]);
 
+        // Production-like debug: the default handler answers "Server Error",
+        // so finding the domain message would mean OUR JSON rendered. With
+        // debug on, the default handler also echoes the message and the check
+        // could not tell both responses apart.
+        config(['app.debug' => false]);
+
         Route::get('/_test/outages/hourly-limit', fn (Request $request) => throw new TooManyOutages(
             retryAfter: (int) $request->query('retry'),
         ));
@@ -103,8 +110,10 @@ final class OutageLimitsTest extends TestCase
         $response = $this->getJson('/_test/outages/hourly-limit?retry=90', ['X-Livewire' => 'true']);
 
         $response->assertHeaderMissing('Retry-After');
+        // ASCII substring on purpose: json_encode escapes the accented «í»
+        // as \u00ed, so asserting the literal message would always pass.
         $this->assertStringNotContainsString(
-            'Llegaste al límite',
+            'Llegaste',
             (string) $response->getContent(),
         );
     }
@@ -146,6 +155,38 @@ final class OutageLimitsTest extends TestCase
             ->assertJson([
                 'message' => 'Ya tienes 1 corte activo. Cierra uno antes de crear otro.',
             ]);
+    }
+
+    public function test_api_request_without_accept_header_is_answered_with_json(): void
+    {
+        config(['outages.max_per_hour' => 4]);
+
+        Route::get('/api/_test/outages/hourly-limit', fn (Request $request) => throw new TooManyOutages(
+            retryAfter: (int) $request->query('retry'),
+        ));
+
+        // No Accept header at all: the request must still be treated as JSON
+        // because it is an api/* route (shouldRenderJsonWhen), not because the
+        // client asked for it. A plain get() would have fallen into back().
+        $this->get('/api/_test/outages/hourly-limit?retry=90')
+            ->assertStatus(429)
+            ->assertHeader('Retry-After', '90')
+            ->assertJson([
+                'message' => 'Llegaste al límite de 4 reportes por hora. Puedes volver a reportar en 2 minutos.',
+            ]);
+    }
+
+    public function test_domain_limit_rejections_are_not_reported_as_errors(): void
+    {
+        Log::spy();
+
+        Route::get('/_test/outages/not-reported', fn () => throw new TooManyOutages(retryAfter: 90));
+
+        $this->getJson('/_test/outages/not-reported')->assertStatus(429);
+
+        // A limit rejection is an expected answer, not a failure: it must not
+        // reach the error log (the operator log is only for misconfiguration).
+        Log::shouldNotHaveReceived('error');
     }
 
     /**
@@ -214,11 +255,13 @@ final class OutageLimitsTest extends TestCase
 
         try {
             (new CreateOutage)->handle($user, $this->data());
-            $this->fail('Expected TooManyOutages to be thrown.');
-        } catch (TooManyOutages $e) {
-            // A zero wait would mean "retry now" only to be rejected again:
-            // the guard reports a full window instead (D133).
-            $this->assertGreaterThan(0, $e->retryAfterSeconds());
+            $this->fail('Expected OutageLimitsMisconfigured to be thrown.');
+        } catch (OutageLimitsMisconfigured $e) {
+            // A permanent configuration error is not "wait one hour":
+            // 503 without Retry-After and a neutral message (D134).
+            $this->assertSame(503, $e->status());
+            $this->assertNull($e->retryAfterSeconds());
+            $this->assertSame('No se pueden crear reportes en este momento.', $e->userMessage());
         }
 
         $this->assertSame(0, Outage::where('user_id', $user->id)->count());
@@ -231,12 +274,25 @@ final class OutageLimitsTest extends TestCase
 
         try {
             (new CreateOutage)->handle($user, $this->data());
-            $this->fail('Expected TooManyActiveOutages to be thrown.');
-        } catch (TooManyActiveOutages) {
-            // Expected: a zero cap rejects every creation (D133).
+            $this->fail('Expected OutageLimitsMisconfigured to be thrown.');
+        } catch (OutageLimitsMisconfigured $e) {
+            // Expected: a zero cap rejects every creation (D133) as a
+            // misconfiguration, not as a business limit (D134).
+            $this->assertSame(503, $e->status());
+            $this->assertNull($e->retryAfterSeconds());
         }
 
         $this->assertSame(0, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_misconfiguration_is_rendered_as_503_without_retry_after(): void
+    {
+        Route::get('/_test/outages/misconfigured', fn () => throw new OutageLimitsMisconfigured);
+
+        $this->getJson('/_test/outages/misconfigured')
+            ->assertStatus(503)
+            ->assertHeaderMissing('Retry-After')
+            ->assertJson(['message' => 'No se pueden crear reportes en este momento.']);
     }
 
     public function test_invalid_limits_report_a_neutral_message_and_log_it(): void
@@ -250,8 +306,8 @@ final class OutageLimitsTest extends TestCase
 
         try {
             $action->handle($user, $this->data());
-            $this->fail('Expected TooManyOutages to be thrown.');
-        } catch (TooManyOutages $e) {
+            $this->fail('Expected OutageLimitsMisconfigured to be thrown.');
+        } catch (OutageLimitsMisconfigured $e) {
             // Never "Llegaste al límite de 0 reportes por hora".
             $this->assertSame($neutral, $e->userMessage());
         }
@@ -260,8 +316,8 @@ final class OutageLimitsTest extends TestCase
 
         try {
             $action->handle($user, $this->data());
-            $this->fail('Expected TooManyActiveOutages to be thrown.');
-        } catch (TooManyActiveOutages $e) {
+            $this->fail('Expected OutageLimitsMisconfigured to be thrown.');
+        } catch (OutageLimitsMisconfigured $e) {
             // Never "Ya tienes 0 cortes activos".
             $this->assertSame($neutral, $e->userMessage());
         }
