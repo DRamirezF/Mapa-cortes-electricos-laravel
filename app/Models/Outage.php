@@ -83,6 +83,15 @@ class Outage extends Model
     }
 
     /**
+     * Complement of scopeActive() over rows with status Active: a row is due
+     * when it is Active and expires_at is not in the future (<= now).
+     */
+    public function scopeDue(Builder $query): void
+    {
+        $this->applyDue($query);
+    }
+
+    /**
      * Active outages whose circle covers the given point (D05, T17).
      *
      * ST_MakePoint takes (lng, lat) and needs an explicit SRID before the
@@ -133,6 +142,27 @@ class Outage extends Model
         return $this->status === OutageStatus::Active && $this->expires_at->isFuture();
     }
 
+    /**
+     * Persisted Active but already due: the scheduler has not caught up yet.
+     * Defined as Active && ! isActive() and not as expires_at->isPast():
+     * isPast() is strict, so at the exact instant it would say "not due"
+     * while active() already excludes the row (Carbon 3 semantics).
+     */
+    public function isDue(): bool
+    {
+        return $this->status === OutageStatus::Active && ! $this->isActive();
+    }
+
+    /**
+     * The state the UI must show: a due outage is presented as Expired even
+     * before the job persists it (D04, T12). Invariant:
+     * effectiveStatus() === OutageStatus::Active <=> isActive().
+     */
+    public function effectiveStatus(): OutageStatus
+    {
+        return $this->isDue() ? OutageStatus::Expired : $this->status;
+    }
+
     protected function lat(): Attribute
     {
         return Attribute::get(fn (): float => $this->coordinate('lat'));
@@ -164,5 +194,15 @@ class Outage extends Model
     {
         $query->where('status', OutageStatus::Active)
             ->where('expires_at', '>', now());
+    }
+
+    /**
+     * Complement of applyActive() over rows with status Active:
+     * expires_at <= now() <=> NOT (expires_at > now()).
+     */
+    private function applyDue(Builder $query): void
+    {
+        $query->where('status', OutageStatus::Active)
+            ->where('expires_at', '<=', now());
     }
 }
