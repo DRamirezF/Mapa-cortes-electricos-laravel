@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Outage;
 
+use App\Actions\Outages\CloseOutage;
 use App\Actions\Outages\CreateOutage;
 use App\Data\OutageData;
 use App\Enums\OutageStatus;
@@ -219,6 +220,142 @@ final class OutageLimitsTest extends TestCase
         }
 
         $this->assertSame(0, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_hourly_limit_counts_only_successful_creations(): void
+    {
+        config(['outages.max_per_hour' => 2, 'outages.max_active' => 1]);
+        $user = User::factory()->create();
+        $action = new CreateOutage;
+
+        $first = $action->handle($user, $this->data());
+
+        // Rejected by the active cap, not by the hourly limit.
+        try {
+            $action->handle($user, $this->data());
+            $this->fail('Expected TooManyActiveOutages to be thrown.');
+        } catch (TooManyActiveOutages) {
+            // Expected: a rejected attempt must not call hit() (REQ-05).
+        }
+
+        // Free the active slot: the hourly counter is what matters now.
+        $first->forceFill(['status' => OutageStatus::Closed, 'closed_at' => now()])->save();
+
+        // Second success reaches the hourly cap exactly.
+        $action->handle($user, $this->data());
+
+        // Still rejected: if the previous attempt had consumed quota this
+        // would have thrown already at the creation above.
+        try {
+            $action->handle($user, $this->data());
+            $this->fail('Expected TooManyOutages to be thrown.');
+        } catch (TooManyOutages $e) {
+            $this->assertGreaterThan(0, $e->retryAfterSeconds());
+        }
+
+        $this->assertSame(2, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_hourly_limit_is_per_user(): void
+    {
+        config(['outages.max_per_hour' => 1, 'outages.max_active' => 100]);
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+        $action = new CreateOutage;
+
+        $action->handle($alice, $this->data());
+
+        try {
+            $action->handle($alice, $this->data());
+            $this->fail('Expected TooManyOutages for the same user.');
+        } catch (TooManyOutages) {
+            // Expected: Alice's counter is full.
+        }
+
+        // Bob's own counter is untouched by Alice's limit.
+        $action->handle($bob, $this->data());
+
+        $this->assertSame(1, Outage::where('user_id', $alice->id)->count());
+        $this->assertSame(1, Outage::where('user_id', $bob->id)->count());
+    }
+
+    public function test_hourly_limit_resets_after_window(): void
+    {
+        config(['outages.max_per_hour' => 1, 'outages.max_active' => 100]);
+        $user = User::factory()->create();
+        $action = new CreateOutage;
+
+        $action->handle($user, $this->data());
+
+        try {
+            $action->handle($user, $this->data());
+            $this->fail('Expected TooManyOutages inside the window.');
+        } catch (TooManyOutages $e) {
+            // Right after the hit almost a full hour is left.
+            $this->assertGreaterThan(3500, $e->retryAfterSeconds());
+        }
+
+        // Past the one-hour window the limiter entry must be expired.
+        $this->travel(2)->hours();
+
+        $action->handle($user, $this->data());
+
+        $this->assertSame(2, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_closing_does_not_restore_hourly_quota(): void
+    {
+        config(['outages.max_per_hour' => 1, 'outages.max_active' => 100]);
+        $user = User::factory()->create();
+        $action = new CreateOutage;
+
+        $outage = $action->handle($user, $this->data());
+        (new CloseOutage)->handle($user, $outage);
+
+        // Closing frees an active slot but gives no hourly quota back (REQ-06).
+        try {
+            $action->handle($user, $this->data());
+            $this->fail('Expected TooManyOutages after closing.');
+        } catch (TooManyOutages) {
+            // Expected.
+        }
+
+        $this->assertSame(1, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_closing_an_active_outage_frees_a_slot(): void
+    {
+        config(['outages.max_per_hour' => 100, 'outages.max_active' => 1]);
+        $user = User::factory()->create();
+        $action = new CreateOutage;
+
+        $outage = $action->handle($user, $this->data());
+
+        try {
+            $action->handle($user, $this->data());
+            $this->fail('Expected TooManyActiveOutages while the first is active.');
+        } catch (TooManyActiveOutages) {
+            // Expected: the single slot is taken.
+        }
+
+        (new CloseOutage)->handle($user, $outage);
+
+        $action->handle($user, $this->data());
+
+        $this->assertSame(2, Outage::where('user_id', $user->id)->count());
+    }
+
+    public function test_expired_outage_is_not_active(): void
+    {
+        config(['outages.max_per_hour' => 100, 'outages.max_active' => 1]);
+        $user = User::factory()->create();
+
+        // status = active on purpose: only the scope's date filter excludes it.
+        Outage::factory()->expired()->for($user)->create();
+
+        (new CreateOutage)->handle($user, $this->data());
+
+        $this->assertSame(2, Outage::where('user_id', $user->id)->count());
     }
 
     /**
