@@ -23,6 +23,10 @@ servers:
 tags:
   - name: Cortes
     description: Cortes eléctricos activos
+
+# Endpoint público y de solo lectura: sin esquema de seguridad (explícito para los validadores).
+security: []
+
 paths:
   /outages:
     get:
