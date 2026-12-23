@@ -1,7 +1,7 @@
 # ARCHITECTURE.md
 
 > Documento vivo. Se arranca en M00 como borrador y se completa a medida que avanza cada módulo.
-> Estado: **borrador** (diagramas, modelo de datos, superficie HTTP y ADR iniciales).
+> Estado: **final** (23 dic 2026): diagramas, modelo de datos, superficie HTTP, ADR, seguridad y escalabilidad revisados contra el código entregado.
 
 ## 1. Visión general
 
@@ -146,7 +146,7 @@ Páginas y endpoints:
 
 | Método | Ruta | Nombre | Auth | Qué hace | Respuesta principal |
 |---|---|---|---|---|---|
-| GET | `/` | `home` | pública | Portada provisional (D72); la definitiva es de M10: hero, «cómo funciona» y mapa público | `200` HTML |
+| GET | `/` | `home` | pública | Portada pública (M10): hero, «cómo funciona» y mapa | `200` HTML |
 | GET | `/mapa` | `outages.map` | pública | Mapa público completo con detalle | `200` HTML |
 | GET | `/login` | `login` | `guest` | Formulario de inicio de sesión | `200` HTML · `302` si ya está logueado |
 | POST | `/login` | `login.store` | `guest` + throttle | Fortify | `302` → home · `302` → login con error · `429` límite |
@@ -169,6 +169,8 @@ Acciones Livewire que modifican datos (no son rutas, pero sí puntos de entrada)
 | Mis reportes | `close()` | Policy `close` dentro de la acción | El corte debe seguir activo | Re-render con estado `closed` («La electricidad ha vuelto») |
 
 El endpoint JSON devuelve solo: `id` público, `lat`, `lng`, `radius_m`, `started_at`, `expires_at`, `duration_type`, `description`. Nunca `user_id`, nombre ni correo.
+
+Contrato del endpoint JSON: [`docs/openapi.yaml`](docs/openapi.yaml) (OpenAPI 3.1: parámetros y límites del `bbox`, esquema de respuesta, códigos `200`/`422`/`429`/`500` y cabeceras).
 
 ## 6. Registros de Decisiones de Arquitectura (ADR)
 
@@ -328,5 +330,5 @@ Escenario: 100.000 usuarios activos durante un apagón en toda la ciudad.
 - [x] ADR 01–10
 - [x] Seguridad y escalabilidad
 - [x] Contraste con la sección 7.2 del enunciado (M00)
-- [x] Tabla de rutas final y colección OpenAPI (M06/M11) — la API pública quedó documentada en `docs/openapi.yaml`; M11 la revisa al cierre
-- [ ] Suposiciones y limitaciones (README, M11)
+- [x] Tabla de rutas final y colección OpenAPI (M06/M11) — la API pública está documentada en `docs/openapi.yaml` y enlazada desde §5; M11 la validó al cierre
+- [x] Suposiciones y limitaciones (README, M11)
