@@ -238,4 +238,19 @@ class MapComponentTest extends TestCase
         $this->assertStringContainsString('relative w-full min-h-64', $html);
         $this->assertStringContainsString('h-96', $html);
     }
+
+    /**
+     * MAP-13: la capa de cortes es un FeatureGroup.
+     *
+     * `fitToOutages()` llama a `outagesLayer.getBounds()`, que existe en
+     * `L.featureGroup()` pero NO en `L.layerGroup()`. Sin runner JS (D85) la
+     * guarda es sobre el fuente; el error real fue `getBounds is not a function`.
+     */
+    public function test_the_outages_layer_is_a_feature_group(): void
+    {
+        $source = (string) file_get_contents(resource_path('js/map/outage-map.js'));
+
+        $this->assertStringContainsString('const outagesLayer = L.featureGroup()', $source);
+        $this->assertStringNotContainsString('const outagesLayer = L.layerGroup()', $source);
+    }
 }
