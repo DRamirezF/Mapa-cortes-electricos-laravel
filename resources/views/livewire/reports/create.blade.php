@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-6">
     <header>
-        <h1 class="text-2xl font-semibold tracking-tight text-text">Crear reporte</h1>
-        <p class="mt-1 text-sm text-text-muted">Elige el punto en el mapa, el radio y cuánto dura el corte.</p>
+        <h1 class="text-2xl font-semibold tracking-tight text-text">Create report</h1>
+        <p class="mt-1 text-sm text-text-muted">Pick the point on the map, the radius and how long the outage lasts.</p>
     </header>
 
     @if (session('status'))
@@ -70,14 +70,14 @@
 
         @if ($nearbyCount > 0)
             <p role="status" class="w-fit rounded-[var(--radius)] bg-accent-soft px-3 py-2 text-sm text-text">
-                Ya hay {{ $nearbyCount }} {{ $nearbyCount === 1 ? 'corte reportado' : 'cortes reportados' }} cerca de ese punto.
+                {{ $nearbyCount === 1 ? 'There is already' : 'There are already' }} {{ $nearbyCount }} {{ $nearbyCount === 1 ? 'report' : 'reports' }} near that point.
             </p>
         @endif
 
         {{-- Radius: deferred model (T20, never .live) and Alpine-only preview;
              the bounds come from OutageRules, never hardcoded. --}}
         <div class="flex flex-col gap-1.5">
-            <label for="form.radius_km" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Radio</label>
+            <label for="form.radius_km" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Radius</label>
             <input
                 id="form.radius_km"
                 type="range"
@@ -88,7 +88,7 @@
                 wire:model="form.radius_km"
                 x-on:input="previewRadius($event.target.value)"
                 class="w-full accent-accent">
-            <span data-radius-value x-text="radius.toLocaleString('es', { maximumFractionDigits: 1 }) + ' km'" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">{{ $this->form->radius_km }} km</span>
+            <span data-radius-value x-text="radius.toLocaleString('en', { maximumFractionDigits: 1 }) + ' km'" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">{{ $this->form->radius_km }} km</span>
             @error('form.radius_km')
                 <p id="form.radius_km-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
             @enderror
@@ -96,10 +96,10 @@
 
         <div class="grid gap-4 sm:grid-cols-2">
             <div class="flex flex-col gap-1.5">
-                <label for="form.duration_type" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Duración</label>
+                <label for="form.duration_type" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Duration</label>
                 <select id="form.duration_type" wire:model.live="form.duration_type" class="rounded-[var(--radius)] border border-border bg-bg px-3 py-2 text-sm text-text focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
-                    <option value="fixed">Duración fija</option>
-                    <option value="until_closed">Hasta que lo cierre</option>
+                    <option value="fixed">Fixed duration</option>
+                    <option value="until_closed">Until I close it</option>
                 </select>
                 @error('form.duration_type')
                     <p id="form.duration_type-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
@@ -109,7 +109,7 @@
             @if ($this->form->duration_type === 'fixed')
                 <x-field
                     name="form.hours"
-                    label="Horas"
+                    label="Hours"
                     type="number"
                     wire:model="form.hours"
                     min="{{ $minHours }}"
@@ -127,7 +127,7 @@
         <div x-data="{ length: {{ mb_strlen($this->form->description) }} }" class="flex flex-col gap-1.5">
             <x-textarea
                 name="form.description"
-                label="Descripción (opcional)"
+                label="Description (optional)"
                 wire:model="form.description"
                 maxlength="{{ $maxDescription }}"
                 x-on:input="length = $event.target.value.length">{{ $this->form->description }}</x-textarea>
@@ -138,8 +138,8 @@
 
         <div class="flex items-center gap-3">
             <x-button type="submit" wire:loading.attr="disabled" wire:target="save">
-                <span wire:loading.remove wire:target="save">Guardar reporte</span>
-                <span wire:loading wire:target="save">Guardando…</span>
+                <span wire:loading.remove wire:target="save">Save report</span>
+                <span wire:loading wire:target="save">Saving…</span>
             </x-button>
         </div>
     </form>

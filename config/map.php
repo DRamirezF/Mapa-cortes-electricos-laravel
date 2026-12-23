@@ -5,7 +5,7 @@ return [
     'attribution' => env('MAP_ATTRIBUTION', '&copy; OpenStreetMap'),
     'tile_key' => env('MAP_TILE_KEY'),
     'poll_interval' => (int) env('MAP_POLL_INTERVAL', 30),
-    // Valencia, Venezuela (sede de la empresa): centro inicial del mapa.
+    // Valencia, Venezuela (company headquarters): initial map center.
     'default_lat' => (float) env('MAP_DEFAULT_LAT', 10.1620),
     'default_lng' => (float) env('MAP_DEFAULT_LNG', -68.0077),
     'default_zoom' => (int) env('MAP_DEFAULT_ZOOM', 12),

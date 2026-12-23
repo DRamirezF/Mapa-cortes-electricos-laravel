@@ -131,26 +131,26 @@ final class CreateReportTest extends TestCase
 
     public function test_the_textarea_renders_its_inline_error(): void
     {
-        $this->withViewErrors(['form.description' => 'La descripción no puede superar los 500 caracteres.'])
-            ->blade('<x-textarea name="form.description" label="Descripción" rows="5">Hola</x-textarea>')
+        $this->withViewErrors(['form.description' => 'Description cannot exceed 500 characters.'])
+            ->blade('<x-textarea name="form.description" label="Description" rows="5">Hello</x-textarea>')
             ->assertSee('<textarea', false)
             ->assertSee('rows="5"', false)
-            ->assertSee('Descripción')
-            ->assertSee('Hola')
+            ->assertSee('Description')
+            ->assertSee('Hello')
             ->assertSee('aria-invalid="true"', false)
             ->assertSee('aria-describedby="form.description-error"', false)
             ->assertSee('role="alert"', false)
             ->assertSee('id="form.description-error"', false)
-            ->assertSee('La descripción no puede superar los 500 caracteres.');
+            ->assertSee('Description cannot exceed 500 characters.');
     }
 
     public function test_the_textarea_omits_error_attributes_when_valid(): void
     {
         $this->withViewErrors([])
-            ->blade('<x-textarea name="form.description" label="Descripción">Hola</x-textarea>')
+            ->blade('<x-textarea name="form.description" label="Description">Hello</x-textarea>')
             ->assertSee('<textarea', false)
             ->assertSee('rows="4"', false)
-            ->assertSee('Hola')
+            ->assertSee('Hello')
             ->assertDontSee('aria-invalid', false)
             ->assertDontSee('aria-describedby', false)
             ->assertDontSee('role="alert"', false);
@@ -161,7 +161,7 @@ final class CreateReportTest extends TestCase
         $user = User::factory()->create();
 
         $this->validCreate($user)
-            ->set('form.description', 'Corte en el centro')
+            ->set('form.description', 'Outage in the center')
             ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect(route('reports.index'));
@@ -169,7 +169,7 @@ final class CreateReportTest extends TestCase
         $this->assertDatabaseHas('outages', [
             'user_id' => $user->id,
             'radius_m' => 5000,
-            'description' => 'Corte en el centro',
+            'description' => 'Outage in the center',
         ]);
     }
 
@@ -207,7 +207,21 @@ final class CreateReportTest extends TestCase
             ->call('setPoint', -34.60, -58.38)
             ->assertSet('form.lat', -34.60)
             ->assertSet('form.lng', -58.38)
-            ->assertSet('nearbyCount', 1);
+            ->assertSet('nearbyCount', 1)
+            ->assertSee('There is already 1 report near that point.');
+    }
+
+    public function test_the_nearby_count_sentence_is_pluralized_in_english(): void
+    {
+        $user = User::factory()->create();
+
+        Outage::factory()->for($user)->active()->covering(-34.60, -58.38)->count(2)->create();
+
+        Livewire::actingAs($user)
+            ->test(Create::class)
+            ->call('setPoint', -34.60, -58.38)
+            ->assertSet('nearbyCount', 2)
+            ->assertSee('There are already 2 reports near that point.');
     }
 
     public function test_the_radius_limits_come_from_the_shared_rules(): void
@@ -298,11 +312,11 @@ final class CreateReportTest extends TestCase
             ->set('form.hours', 0)
             ->set('form.description', str_repeat('a', 501))
             ->call('save')
-            ->assertSee('La latitud es obligatoria.')
-            ->assertSee('La longitud es obligatoria.')
-            ->assertSee('El radio debe estar entre 0,5 y 25 km.')
-            ->assertSee('La duración debe estar entre 1 y 72 horas.')
-            ->assertSee('La descripción no puede superar los 500 caracteres.');
+            ->assertSee('Latitude is required.')
+            ->assertSee('Longitude is required.')
+            ->assertSee('The radius must be between 0.5 and 25 km.')
+            ->assertSee('The duration must be between 1 and 72 hours.')
+            ->assertSee('The description cannot exceed 500 characters.');
     }
 
     public function test_the_map_contract_is_documented(): void
@@ -313,7 +327,7 @@ final class CreateReportTest extends TestCase
             $this->assertStringContainsString($event, $source, "The {$event} contract is not documented.");
         }
 
-        $this->assertStringContainsString('Comandos', $source);
+        $this->assertStringContainsString('Commands', $source);
     }
 
     private function validForm(): Testable

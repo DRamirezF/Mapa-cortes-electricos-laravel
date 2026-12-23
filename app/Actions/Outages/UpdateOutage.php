@@ -42,13 +42,13 @@ final class UpdateOutage
             // silent clamp (D106).
             if ($expiresAt->greaterThan($ceiling)) {
                 throw ValidationException::withMessages([
-                    'hours' => 'La duración no puede superar las 72 horas desde la creación.',
+                    'hours' => 'The duration cannot exceed 72 hours from creation.',
                 ]);
             }
 
             if ($expiresAt->lessThanOrEqualTo($now)) {
                 throw ValidationException::withMessages([
-                    'hours' => 'La nueva duración debe quedar en el futuro.',
+                    'hours' => 'The new duration must be in the future.',
                 ]);
             }
 

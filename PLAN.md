@@ -1,364 +1,364 @@
-# PLAN.md: Mapa de Cortes Eléctricos (monolito Laravel)
+# PLAN.md: Power Outage Map (Laravel monolith)
 
-> Plan escrito el viernes 18 de diciembre de 2026, antes de cualquier código de la aplicación.
-> Este documento no se reescribe. Al final agregaré la sección «Retrospectiva», para comparar lo estimado con lo real.
+> Plan written on Friday, December 18, 2026, before any application code.
+> This document is not rewritten. At the end I will add the "Retrospective" section, to compare the estimates with what actually happened.
 
-## 1. Plazos y disponibilidad
+## 1. Schedule and availability
 
-| Hito | Fecha |
+| Milestone | Date |
 |---|---|
-| Prueba recibida | miércoles 16 dic 2026, 17:27 |
-| Plan escrito | viernes 18 dic 2026 |
-| Meta propia de entrega | martes 22 dic 2026, fin del día |
-| Último push permitido por este plan | miércoles 23 dic 2026, 14:00 |
-| Límite de entrega | miércoles 23 dic 2026, 17:27 |
+| Test received | Wednesday Dec 16, 2026, 17:27 |
+| Plan written | Friday Dec 18, 2026 |
+| Own delivery target | Tuesday Dec 22, 2026, end of day |
+| Last push allowed by this plan | Wednesday Dec 23, 2026, 14:00 |
+| Delivery deadline | Wednesday Dec 23, 2026, 17:27 |
 
-Disponibilidad: dedicación completa. Sábado desde la mañana (unas 8 horas) y de domingo a martes unas 10 horas por día. El miércoles por la mañana (unas 4 horas) es la reserva.
+Availability: full time. Saturday from the morning (about 8 hours) and Sunday to Tuesday about 10 hours per day. Wednesday morning (about 4 hours) is the buffer.
 
-## 2. Supuestos de la estimación
+## 2. Estimate assumptions
 
-- La estimación total (33 horas) supera el rango del enunciado (16 a 24 horas) porque incluye la revisión del código de cada módulo antes de integrarlo y dos verificaciones de instalación limpia.
-- Todo el entorno (PHP, Composer, Node y los tests) corre en Docker.
-- Las estimaciones son de trabajo efectivo y no incluyen pausas.
-- Cada estimación lleva una confianza (alta, media o baja).
+- The total estimate (33 hours) exceeds the brief's range (16 to 24 hours) because it includes code review of each module before integration and two clean-install checks.
+- The whole environment (PHP, Composer, Node and the tests) runs in Docker.
+- Estimates are for effective work and do not include breaks.
+- Each estimate has a confidence level (high, medium or low).
 
-## 3. Forma de trabajo
+## 3. Way of working
 
-- El primer commit va directo a `main` y contiene solo `PLAN.md`, `.gitignore` y `.gitattributes` (`eol=lf`). Se sube a GitHub en el momento.
-- Después, cada módulo se trabaja en una rama propia y se integra con un pull request.
-- Commits pequeños con el formato de commits convencionales.
-- Cada módulo incluye sus tests. No hay una fase de tests al final.
-- Un módulo está terminado cuando:
-  - Sus tests pasan,
-  - Pint y Larastan no reportan errores,
-  - Sus ADR en `ARCHITECTURE.md` están actualizados,
-  - Y el código fue revisado.
-- **Medición del tiempo real:** la descripción de cada pull request registra la hora de inicio y de fin de cada tarea. La Retrospectiva usa esos datos.
+- The first commit goes straight to `main` and contains only `PLAN.md`, `.gitignore` and `.gitattributes` (`eol=lf`). It is pushed to GitHub right away.
+- Afterwards, each module is worked on in its own branch and merged via a pull request.
+- Small commits following the Conventional Commits format.
+- Each module includes its tests. There is no testing phase at the end.
+- A module is done when:
+  - Its tests pass,
+  - Pint and Larastan report no errors,
+  - Its ADRs in `ARCHITECTURE.md` are up to date,
+  - And the code has been reviewed.
+- **Real time tracking:** each pull request description records the start and end time of each task. The Retrospective uses that data.
 
-## 4. Hitos
+## 4. Milestones
 
-| Hito | Criterio de cumplimiento | Fecha prevista |
+| Milestone | Acceptance criterion | Planned date |
 |---|---|---|
-| H1. Plan | `PLAN.md` está en el primer commit y en GitHub | sábado 19, madrugada |
-| H2. Entorno | Un clon nuevo del repositorio arranca con `docker compose up -d` | sábado 19, noche |
-| H3. Base visual y autenticación | Registro, inicio y cierre de sesión con el diseño final | domingo 20 |
-| H4. Backend completo | Dominio, límites, expiración y API pública, con tests | lunes 21 |
-| H5. Interfaz completa | Crear, editar, cerrar y listar reportes; mapa público en la portada y en su página | martes 22 |
-| H6. Entrega | Instalación limpia verificada, Retrospectiva escrita, repositorio público y correo de entrega enviado | martes 22 |
+| H1. Plan | `PLAN.md` is in the first commit and on GitHub | Saturday 19, early morning |
+| H2. Environment | A fresh clone of the repository starts with `docker compose up -d` | Saturday 19, night |
+| H3. Visual base and authentication | Registration, login and logout with the final design | Sunday 20 |
+| H4. Complete backend | Domain, limits, expiration and public API, with tests | Monday 21 |
+| H5. Complete UI | Create, edit, close and list reports; public map on the home page and on its own page | Tuesday 22 |
+| H6. Delivery | Clean install verified, Retrospective written, public repository and delivery email sent | Tuesday 22 |
 
-## 5. Tareas en orden de ejecución
+## 5. Tasks in execution order
 
-Los módulos conservan su número. M07 se ejecuta antes que M02 para que las pantallas de autenticación se construyan una sola vez, con el diseño final.
+Modules keep their number. M07 runs before M02 so the authentication screens are built only once, with the final design.
 
-### M00. Plan y arquitectura — 2,25 h · confianza alta
+### M00. Plan and architecture — 2,25 h · high confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 0.1 | Escribir `PLAN.md`; primer commit y push a GitHub | 0,5 h |
-| 0.2 | Listar las ambigüedades del enunciado. Decidir cuáles se consultan por correo; el resto va a «Suposiciones» | 0,25 h |
-| 0.3 | Borrador de `ARCHITECTURE.md`: diagrama de servicios, diagrama de capas, modelo de datos, superficie HTTP y ADR iniciales | 1,5 h |
+| 0.1 | Write `PLAN.md`; first commit and push to GitHub | 0,5 h |
+| 0.2 | List the ambiguities in the brief. Decide which ones to ask about by email; the rest go to "Assumptions" | 0,25 h |
+| 0.3 | Draft of `ARCHITECTURE.md`: services diagram, layer diagram, data model, HTTP surface and initial ADRs | 1,5 h |
 
-### M01. Docker y entorno — 4,25 h · confianza baja
+### M01. Docker and environment — 4,25 h · low confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 1.1 | Instalar Docker Desktop con WSL2 y comprobar que funciona | 0,5 h |
-| 1.2 | Crear la aplicación Laravel 13 con `composer create-project` dentro de un contenedor, en una carpeta temporal, y moverla al repositorio | 0,25 h |
-| 1.3 | Dockerfile de varias etapas: Composer, Node (compila los recursos con Vite) y PHP-FPM final, sin Node y sin `root`, con permisos en `storage` y `bootstrap/cache`. Nginx copia `public/` desde la etapa de compilación | 1 h |
-| 1.4 | `docker-compose.yml`: app, Nginx, PostgreSQL con PostGIS, Redis, worker de colas y scheduler. Comprobaciones de estado, `depends_on` con `service_healthy` y volúmenes | 0,75 h |
-| 1.5 | Entorno de desarrollo: archivo de Compose aparte con el código montado como volumen. Etapa con dependencias de desarrollo para correr los tests | 0,5 h |
-| 1.6 | `.env.example` completo; `APP_KEY` generada una sola vez y compartida por app, worker y scheduler; comando único de migraciones y seeders | 0,5 h |
-| 1.7 | Hook de git que exige Pint; Larastan en nivel bajo | 0,25 h |
-| 1.8 | Prueba temprana de instalación limpia: clonar en otra carpeta y arrancar | 0,25 h |
-| 1.9 | Revisión del código | 0,25 h |
+| 1.1 | Install Docker Desktop with WSL2 and check it works | 0,5 h |
+| 1.2 | Create the Laravel 13 application with `composer create-project` inside a container, in a temporary folder, and move it into the repository | 0,25 h |
+| 1.3 | Multi-stage Dockerfile: Composer, Node (builds the assets with Vite) and final PHP-FPM, without Node and without `root`, with permissions on `storage` and `bootstrap/cache`. Nginx copies `public/` from the build stage | 1 h |
+| 1.4 | `docker-compose.yml`: app, Nginx, PostgreSQL with PostGIS, Redis, queue worker and scheduler. Health checks, `depends_on` with `service_healthy`, and volumes | 0,75 h |
+| 1.5 | Development environment: separate Compose file with the code mounted as a volume. Stage with development dependencies to run the tests | 0,5 h |
+| 1.6 | Complete `.env.example`; `APP_KEY` generated only once and shared by app, worker and scheduler; a single command for migrations and seeders | 0,5 h |
+| 1.7 | Git hook that requires Pint; Larastan at a low level | 0,25 h |
+| 1.8 | Early clean-install test: clone into another folder and start | 0,25 h |
+| 1.9 | Code review | 0,25 h |
 
-### M07. Sistema de diseño — 2,5 h · confianza media
+### M07. Design system — 2,5 h · medium confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 7.1 | Tokens en Tailwind v4 (`@theme`) con los nombres exactos del enunciado, tipografías y fondo con cuadrícula | 0,5 h |
-| 7.2 | Componentes Blade: tarjeta, panel de ventana, paso, etiqueta, botón y campo con error en línea | 0,75 h |
-| 7.3 | Layout, barra de navegación y páginas de error 403, 404, 419, 429 y 500 | 0,75 h |
-| 7.4 | Componente `<x-time>`: el servidor imprime UTC y el navegador lo muestra en la zona del usuario con `Intl` | 0,25 h |
-| 7.5 | Revisión del código | 0,25 h |
+| 7.1 | Tokens in Tailwind v4 (`@theme`) with the exact names from the brief, typography and grid background | 0,5 h |
+| 7.2 | Blade components: card, window panel, step, tag, button and field with inline error | 0,75 h |
+| 7.3 | Layout, navigation bar and error pages 403, 404, 419, 429 and 500 | 0,75 h |
+| 7.4 | `<x-time>` component: the server prints UTC and the browser displays it in the user's time zone with `Intl` | 0,25 h |
+| 7.5 | Code review | 0,25 h |
 
-### M02. Autenticación — 2 h · confianza alta
+### M02. Authentication — 2 h · high confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 2.1 | Fortify sin vistas propias; sesiones en Redis, regeneración de sesión y cookies seguras | 0,5 h |
-| 2.2 | Pantallas de inicio de sesión y registro con los componentes de M07 | 0,5 h |
-| 2.3 | Límites de solicitudes en el inicio de sesión **y** en el registro | 0,25 h |
-| 2.4 | Tests: registro, inicio y cierre de sesión, acceso de invitados y usuarios, límites de autenticación | 0,5 h |
-| 2.5 | Revisión del código | 0,25 h |
+| 2.1 | Fortify without own views; sessions in Redis, session regeneration and secure cookies | 0,5 h |
+| 2.2 | Login and registration screens with the M07 components | 0,5 h |
+| 2.3 | Request limits on login **and** on registration | 0,25 h |
+| 2.4 | Tests: registration, login and logout, guest and user access, authentication limits | 0,5 h |
+| 2.5 | Code review | 0,25 h |
 
-### M03. Dominio de reportes — 3,5 h · confianza media
+### M03. Report domain — 3,5 h · medium confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 3.1 | Migración: ULID, `geography(Point)`, índice GiST, índice sobre estado y vencimiento, marcas de tiempo en UTC | 0,5 h |
-| 3.2 | Modelo, enums de estado y de tipo de duración, casts, relaciones, protección de asignación masiva y scope de activos | 0,5 h |
-| 3.3 | Clase única de reglas de validación, con los límites tomados de la configuración | 0,25 h |
-| 3.4 | Actions para crear, editar (techo de 72 horas y vencimiento futuro) y cerrar. Cada una vuelve a comprobar que el reporte siga activo | 1 h |
-| 3.5 | Policy de reportes | 0,25 h |
-| 3.6 | Factory y seeder: usuario de demostración y cortes de ejemplo | 0,25 h |
-| 3.7 | Tests: autorización entre usuarios, reporte que vence durante la edición, límites de la edición | 0,5 h |
-| 3.8 | Revisión del código | 0,25 h |
+| 3.1 | Migration: ULID, `geography(Point)`, GiST index, index on status and expiry, UTC timestamps | 0,5 h |
+| 3.2 | Model, status and duration type enums, casts, relations, mass assignment protection and active scope | 0,5 h |
+| 3.3 | Single validation rules class, with limits taken from configuration | 0,25 h |
+| 3.4 | Actions to create, edit (72-hour cap and future expiry) and close. Each one re-checks that the report is still active | 1 h |
+| 3.5 | Report policy | 0,25 h |
+| 3.6 | Factory and seeder: demo user and sample outages | 0,25 h |
+| 3.7 | Tests: authorization between users, report that expires during editing, edit limits | 0,5 h |
+| 3.8 | Code review | 0,25 h |
 
-### M04. Prevención de abusos — 1,75 h · confianza media
+### M04. Abuse prevention — 1,75 h · medium confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 4.1 | Límite de reportes nuevos por hora y por usuario dentro de la Action de creación, configurable por variables de entorno | 0,5 h |
-| 4.2 | Máximo de reportes activos por usuario, con bloqueo de fila dentro de una transacción | 0,5 h |
-| 4.3 | Excepciones de dominio y tests de ambos límites | 0,5 h |
-| 4.4 | Revisión del código | 0,25 h |
+| 4.1 | Hourly limit on new reports per user inside the creation Action, configurable via environment variables | 0,5 h |
+| 4.2 | Maximum active reports per user, with row locking inside a transaction | 0,5 h |
+| 4.3 | Domain exceptions and tests for both limits | 0,5 h |
+| 4.4 | Code review | 0,25 h |
 
-### M05. Expiración — 1,75 h · confianza alta
+### M05. Expiration — 1,75 h · high confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 5.1 | `expires_at` siempre definido; el scope de activos se usa en todas las lecturas | 0,5 h |
-| 5.2 | Tarea programada cada minuto que encola un job; el job llama a la Action de expiración | 0,5 h |
-| 5.3 | Tests: duración fija, «hasta que se cierre», tope de 72 horas y scheduler atrasado | 0,5 h |
-| 5.4 | Revisión del código | 0,25 h |
+| 5.1 | `expires_at` always set; the active scope is used in all reads | 0,5 h |
+| 5.2 | Scheduled task every minute that queues a job; the job calls the expiration Action | 0,5 h |
+| 5.3 | Tests: fixed duration, "until closed", 72-hour cap and delayed scheduler | 0,5 h |
+| 5.4 | Code review | 0,25 h |
 
-### M06. API del mapa público — 2,25 h · confianza media
+### M06. Public map API — 2,25 h · medium confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 6.1 | `GET /api/v1/outages` con filtro por área visible: busca círculos que intersectan la ventana, no solo centros dentro de ella. Límite holgado por IP | 0,75 h |
-| 6.2 | API Resource con campos explícitos y sin datos personales; formato de error JSON uniforme | 0,5 h |
+| 6.1 | `GET /api/v1/outages` filtered by visible area: finds circles that intersect the window, not only centers inside it. Generous per-IP limit | 0,75 h |
+| 6.2 | API Resource with explicit fields and no personal data; uniform JSON error format | 0,5 h |
 | 6.3 | `docs/openapi.yaml` | 0,25 h |
-| 6.4 | Tests: área visible, círculo que entra sin su centro, orden lat/lng, ausencia de datos personales, errores de validación | 0,5 h |
-| 6.5 | Revisión del código | 0,25 h |
+| 6.4 | Tests: visible area, circle that enters without its center, lat/lng order, absence of personal data, validation errors | 0,5 h |
+| 6.5 | Code review | 0,25 h |
 
-### M08. Adaptador del mapa — 2,75 h · confianza baja
+### M08. Map adapter — 2,75 h · low confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 8.1 | Componente Blade `<x-map>` con la configuración inyectada desde `config()` en tiempo de ejecución | 0,5 h |
-| 8.2 | Adaptador JavaScript sobre Leaflet: crear, destruir, círculos en metros, marcador arrastrable, eventos, íconos empaquetados con Vite y atribución de OpenStreetMap | 1,25 h |
-| 8.3 | Estabilidad ante re-renderizados de Livewire (`wire:ignore`, inicialización idempotente) y documentación de la comunicación con Livewire | 0,75 h |
-| 8.4 | Revisión del código | 0,25 h |
+| 8.1 | Blade component `<x-map>` with configuration injected from `config()` at runtime | 0,5 h |
+| 8.2 | JavaScript adapter over Leaflet: create, destroy, circles in meters, draggable marker, events, icons bundled with Vite and OpenStreetMap attribution | 1,25 h |
+| 8.3 | Stability across Livewire re-renders (`wire:ignore`, idempotent initialization) and documentation of the Livewire communication | 0,75 h |
+| 8.4 | Code review | 0,25 h |
 
-### M09. Pantallas de reportes — 5 h · confianza baja
+### M09. Report screens — 5 h · low confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 9.1 | Crear reporte: punto por clic o arrastre; vista previa del radio en Alpine, sin servidor; duración; aviso de cortes cercanos | 1,25 h |
-| 9.2 | «Mis reportes»: paginación, estado y tiempo restante | 0,75 h |
-| 9.3 | Editar: radio, descripción y contador de duración con techo y piso | 1,25 h |
-| 9.4 | Cerrar («La electricidad ha vuelto») | 0,25 h |
-| 9.5 | Estados de carga, vacío y error; mensajes de validación junto a cada campo | 0,25 h |
-| 9.6 | Tests con `Livewire::test()`: datos válidos e inválidos, manipulación del estado del componente, límites mostrados en la interfaz | 0,75 h |
-| 9.7 | Revisión del código | 0,5 h |
+| 9.1 | Create report: point by click or drag; radius preview in Alpine, no server; duration; nearby outages warning | 1,25 h |
+| 9.2 | "My reports": pagination, status and remaining time | 0,75 h |
+| 9.3 | Edit: radius, description and duration counter with ceiling and floor | 1,25 h |
+| 9.4 | Close ("Power is back") | 0,25 h |
+| 9.5 | Loading, empty and error states; validation messages next to each field | 0,25 h |
+| 9.6 | Tests with `Livewire::test()`: valid and invalid data, tampering with component state, limits shown in the UI | 0,75 h |
+| 9.7 | Code review | 0,5 h |
 
-### M10. Mapa público — 2,25 h · confianza media
+### M10. Public map — 2,25 h · medium confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 10.1 | Portada: sección principal, «cómo funciona» y mapa | 0,75 h |
-| 10.2 | Página del mapa: consulta periódica, pausa con la pestaña oculta, recarga al mover o hacer zoom, detalle con la descripción insertada como texto | 1 h |
-| 10.3 | Diseño adaptable a móviles, contraste y prueba de que el HTML no contiene datos personales | 0,25 h |
-| 10.4 | Revisión del código | 0,25 h |
+| 10.1 | Home page: hero section, "how it works" and map | 0,75 h |
+| 10.2 | Map page: periodic polling, pause when the tab is hidden, reload on pan or zoom, detail with the description inserted as text | 1 h |
+| 10.3 | Mobile-responsive design, contrast and a test that the HTML contains no personal data | 0,25 h |
+| 10.4 | Code review | 0,25 h |
 
-### M11. Documentación y entrega — 2,75 h · confianza media
+### M11. Documentation and delivery — 2,75 h · medium confidence
 
-| # | Tarea | Estimación |
+| # | Task | Estimate |
 |---|---|---|
-| 11.1 | `ARCHITECTURE.md` final: ADR, seguridad, escalabilidad y tabla de rutas | 0,75 h |
-| 11.2 | `README.md` completo, con «Suposiciones», funcionalidades opcionales y «Limitaciones conocidas» | 0,75 h |
-| 11.3 | Instalación limpia final: clonar en una carpeta nueva y seguir el README desde cero | 0,5 h |
-| 11.4 | Retrospectiva | 0,5 h |
-| 11.5 | Repositorio público verificado desde una ventana de incógnito; responder el correo con la URL | 0,25 h |
+| 11.1 | Final `ARCHITECTURE.md`: ADRs, security, scalability and route table | 0,75 h |
+| 11.2 | Complete `README.md`, with "Assumptions", optional features and "Known limitations" | 0,75 h |
+| 11.3 | Final clean install: clone into a new folder and follow the README from scratch | 0,5 h |
+| 11.4 | Retrospective | 0,5 h |
+| 11.5 | Public repository verified from an incognito window; reply to the email with the URL | 0,25 h |
 
-## 6. Calendario
+## 6. Schedule
 
-| Día | Módulos | Horas |
+| Day | Modules | Hours |
 |---|---|---|
-| Sábado 19, madrugada | M00 (0.1) | 0,5 |
-| Sábado 19, tarde y noche | M00 (resto), M01 | 6 |
-| Domingo 20 | M07, M02, M03 | 8 |
-| Lunes 21 | M04, M05, M06, M08, M09 (9.1) | 9,75 |
-| Martes 22 | M09 (resto), M10, M11 | 8,75 |
-| Miércoles 23 (hasta las 14:00) | Reserva | ~4 |
-| **Total estimado** | | **33** |
+| Saturday 19, early morning | M00 (0.1) | 0,5 |
+| Saturday 19, afternoon and night | M00 (rest), M01 | 6 |
+| Sunday 20 | M07, M02, M03 | 8 |
+| Monday 21 | M04, M05, M06, M08, M09 (9.1) | 9,75 |
+| Tuesday 22 | M09 (rest), M10, M11 | 8,75 |
+| Wednesday 23 (until 14:00) | Buffer | ~4 |
+| **Estimated total** | | **33** |
 
-## 7. Puntos de control
+## 7. Checkpoints
 
-Al final de cada día se compara lo planeado con lo hecho:
+At the end of each day, planned work is compared with actual work:
 
-- **Atraso menor a 2 horas:** se recupera al día siguiente.
-- **Atraso de 2 horas o más:** se aplica el siguiente recorte de la sección 9.
-- **El miércoles a las 14:00** se hace el último push, esté como esté.
+- **Delay under 2 hours:** recovered the next day.
+- **Delay of 2 hours or more:** the next cut from section 9 is applied.
+- **On Wednesday at 14:00** the last push is made, whatever the state.
 
-## 8. Cobertura de los tests exigidas (5.1.12)
+## 8. Required test coverage (5.1.12)
 
-| Prueba exigida | Módulo |
+| Required test | Module |
 |---|---|
-| Autenticación: registro, inicio y cierre de sesión, acceso de invitados y usuarios | M02 |
-| Creación de reportes con datos válidos e inválidos, a nivel de componente Livewire | M09 |
-| Un usuario no puede editar ni cerrar reportes ajenos, aunque manipule el estado o el payload | M03 (Policy y Actions), M09 (componentes) |
-| Límites de solicitudes y de reportes activos | M04 (y M02 para autenticación) |
-| Expiración por duración fija y «hasta que se cierre», con el tope de 72 horas | M05 |
-| El mapa público no filtra datos personales | M06 (JSON), M10 (HTML y estado de Livewire) |
+| Authentication: registration, login and logout, guest and user access | M02 |
+| Report creation with valid and invalid data, at Livewire component level | M09 |
+| A user cannot edit or close other users' reports, even if they tamper with the state or the payload | M03 (Policy and Actions), M09 (components) |
+| Request and active report limits | M04 (and M02 for authentication) |
+| Expiration by fixed duration and "until closed", with the 72-hour cap | M05 |
+| The public map does not leak personal data | M06 (JSON), M10 (HTML and Livewire state) |
 
-## 9. Recortes si hay atraso (en este orden)
+## 9. Cuts if behind schedule (in this order)
 
-Nunca se recorta un requisito obligatorio del enunciado.
+A mandatory requirement from the brief is never cut.
 
-1. Las funcionalidades opcionales no se empiezan.
-2. `wire:navigate` no se usa.
-3. El aviso de cortes cercanos se elimina. El ADR de duplicados queda como «permitir superposición».
-4. Larastan se quita del flujo; Pint se mantiene.
-5. El contador de duración se simplifica (menos botones). Las reglas del servidor no cambian.
-6. La pausa de la consulta periódica con la pestaña oculta se elimina.
+1. Optional features are not started.
+2. `wire:navigate` is not used.
+3. The nearby outages warning is removed. The duplicates ADR stays as "allow overlap".
+4. Larastan is dropped from the flow; Pint is kept.
+5. The duration counter is simplified (fewer buttons). The server rules do not change.
+6. The pause of periodic polling when the tab is hidden is removed.
 
-## 10. Funcionalidades opcionales
+## 10. Optional features
 
-Solo si todo lo obligatorio está terminado y la reserva del miércoles sigue intacta. En este orden: B7 (integración continua con GitHub Actions), B9 (historial y estadísticas), B2 (confirmación de la comunidad) y B4 (pruebas de navegador).
+Only if everything mandatory is finished and Wednesday's buffer is still intact. In this order: B7 (continuous integration with GitHub Actions), B9 (history and statistics), B2 (community confirmation) and B4 (browser tests).
 
-## 11. Riesgos y mitigación
+## 11. Risks and mitigation
 
-Probabilidad e impacto: A = alto, M = medio, B = bajo.
+Probability and impact: A = high, M = medium, B = low.
 
-| # | Riesgo | Prob. | Impacto | Mitigación |
+| # | Risk | Prob. | Impact | Mitigation |
 |---|---|---|---|---|
-| R1 | Un commit de código aparece antes que `PLAN.md` | B | A (descalifica) | El primer commit solo tiene `PLAN.md`, `.gitignore` y `.gitattributes`, y se sube a GitHub antes de crear la aplicación |
-| R2 | El sistema no arranca siguiendo el README | M | A (descalifica) | Instalación limpia al terminar M01 y otra vez en M11 |
-| R3 | Un secreto o el `.env` termina en el repositorio | B | A (descalifica) | `.gitignore` desde el primer commit; revisar `git status` antes de cada commit |
-| R4 | Push después del límite o repositorio privado | B | A (descalifica) | Último push el miércoles a las 14:00; verificación desde una ventana de incógnito |
-| R5 | Finales de línea CRLF rompen los scripts dentro de Linux | M | A | `.gitattributes` con `eol=lf` desde el primer commit |
-| R6 | `APP_KEY` vacía o distinta en cada contenedor | M | A | Se genera una vez y la comparten app, worker y scheduler |
-| R7 | La carpeta del repositorio ya no está vacía cuando se crea la aplicación | A | M | `composer create-project` en un contenedor, en una carpeta temporal, y mover el resultado al repositorio |
-| R8 | Montar el código desde el disco de Windows es lento | M | M | Medirlo en M01; si es lento, mover el repositorio al sistema de archivos de WSL2 |
-| R9 | Permisos de `storage` y `bootstrap/cache` al ejecutar sin `root` | M | M | Asignar propietario en el Dockerfile; probar desde la primera imagen |
-| R10 | `depends_on` sin comprobación de estado no espera a la base de datos | M | M | `healthcheck` y `condition: service_healthy` |
-| R11 | Nginx sirve recursos viejos desde un volumen compartido | M | M | Nginx copia `public/` desde la etapa de compilación |
-| R12 | Cambios de API en Laravel 13, Livewire 4 o Tailwind 4 | M | M | Consultar la documentación oficial actual antes de usar cada API |
-| R13 | El registro no tiene límite de solicitudes por defecto en Fortify | A | M | Límite explícito y prueba específica |
-| R14 | Las acciones de Livewire no pasan por el middleware de la ruta | A | A | Límites dentro de la Action; autorización con la Policy dentro de cada acción; identificadores con `#[Locked]` |
-| R15 | Datos personales en el JSON, el HTML o el estado de Livewire | M | A | API Resource con campos explícitos; el mapa público no pasa datos por Livewire; pruebas que buscan nombre, correo e identificador |
-| R16 | XSS por la descripción en el detalle del mapa | M | A | Insertar la descripción como texto, nunca como HTML |
-| R17 | Dos envíos simultáneos superan el máximo de reportes activos | B | M | Bloqueo de fila dentro de una transacción |
-| R18 | El scheduler se atrasa y aparecen reportes vencidos | M | A | La lectura filtra por `expires_at`; el scheduler solo actualiza el estado guardado |
-| R19 | Se filtra por el centro y desaparecen círculos que sí se ven | M | M | La consulta busca círculos que intersectan la ventana; prueba específica |
-| R20 | Orden lat/lng invertido o mezcla de kilómetros y metros | A | M | Una sola conversión en el adaptador y otra en el backend, con pruebas |
-| R21 | `wire:model.live` en el radio rompe la vista previa sin servidor | M | M | El radio vive en Alpine y se envía a Livewire al guardar |
-| R22 | El mapa se duplica o pierde estado cuando Livewire re-renderiza | A | M | `wire:ignore`, inicialización idempotente y `destroy()`; prueba manual en cada pantalla con mapa |
-| R23 | Los íconos de marcador de Leaflet no cargan con Vite | A | B | Importar los íconos como recursos de Vite dentro del adaptador |
-| R24 | PostGIS no existe en SQLite | A | M | Las pruebas corren contra PostgreSQL con PostGIS en Docker |
-| R25 | Política de uso de las teselas de OpenStreetMap | B | B | Atribución visible; proveedor intercambiable desde el adaptador; documentado en `ARCHITECTURE.md` |
-| R26 | Cambio en vivo durante la revisión | M | M | Cada valor de negocio vive en un solo lugar (configuración y clase de reglas) |
-| R27 | El martes concentra demasiado trabajo | A | M | Puntos de control diarios, recortes en orden y reserva del miércoles |
+| R1 | A code commit appears before `PLAN.md` | B | A (disqualifies) | The first commit only has `PLAN.md`, `.gitignore` and `.gitattributes`, and is pushed to GitHub before creating the application |
+| R2 | The system does not start following the README | M | A (disqualifies) | Clean install at the end of M01 and again in M11 |
+| R3 | A secret or the `.env` ends up in the repository | B | A (disqualifies) | `.gitignore` from the first commit; check `git status` before each commit |
+| R4 | Push after the deadline or private repository | B | A (disqualifies) | Last push on Wednesday at 14:00; verification from an incognito window |
+| R5 | CRLF line endings break scripts inside Linux | M | A | `.gitattributes` with `eol=lf` from the first commit |
+| R6 | `APP_KEY` empty or different in each container | M | A | Generated once and shared by app, worker and scheduler |
+| R7 | The repository folder is no longer empty when the application is created | A | M | `composer create-project` in a container, in a temporary folder, and move the result into the repository |
+| R8 | Mounting code from the Windows disk is slow | M | M | Measure it in M01; if slow, move the repository to the WSL2 filesystem |
+| R9 | Permissions on `storage` and `bootstrap/cache` when running without `root` | M | M | Set the owner in the Dockerfile; test from the first image |
+| R10 | `depends_on` without a health check does not wait for the database | M | M | `healthcheck` and `condition: service_healthy` |
+| R11 | Nginx serves stale assets from a shared volume | M | M | Nginx copies `public/` from the build stage |
+| R12 | API changes in Laravel 13, Livewire 4 or Tailwind 4 | M | M | Check the current official documentation before using each API |
+| R13 | Registration has no request limit by default in Fortify | A | M | Explicit limit and a specific test |
+| R14 | Livewire actions do not go through route middleware | A | A | Limits inside the Action; authorization with the Policy inside each action; IDs with `#[Locked]` |
+| R15 | Personal data in the JSON, the HTML or the Livewire state | M | A | API Resource with explicit fields; the public map does not pass data through Livewire; tests that search for name, email and identifier |
+| R16 | XSS through the description in the map detail | M | A | Insert the description as text, never as HTML |
+| R17 | Two simultaneous submissions exceed the maximum of active reports | B | M | Row locking inside a transaction |
+| R18 | The scheduler falls behind and expired reports appear | M | A | Reads filter by `expires_at`; the scheduler only updates the stored status |
+| R19 | Filtering by center makes circles that are visible disappear | M | M | The query finds circles that intersect the window; specific test |
+| R20 | Inverted lat/lng order or mixing kilometers and meters | A | M | One conversion in the adapter and another in the backend, with tests |
+| R21 | `wire:model.live` on the radius breaks the no-server preview | M | M | The radius lives in Alpine and is sent to Livewire on save |
+| R22 | The map duplicates or loses state when Livewire re-renders | A | M | `wire:ignore`, idempotent initialization and `destroy()`; manual test on every screen with a map |
+| R23 | Leaflet marker icons do not load with Vite | A | B | Import the icons as Vite assets inside the adapter |
+| R24 | PostGIS does not exist in SQLite | A | M | Tests run against PostgreSQL with PostGIS in Docker |
+| R25 | OpenStreetMap tile usage policy | B | B | Visible attribution; provider swappable from the adapter; documented in `ARCHITECTURE.md` |
+| R26 | Live change during review | M | M | Each business value lives in a single place (configuration and rules class) |
+| R27 | Tuesday concentrates too much work | A | M | Daily checkpoints, cuts in order and Wednesday's buffer |
 
-## Retrospectiva
+## Retrospective
 
-Se completa al final del proyecto.
+Completed at the end of the project.
 
-> Escrita el 23 de diciembre de 2026, al cerrar la entrega. La línea anterior es parte del
-> plan original congelado: se conserva y la Retrospectiva se agrega debajo, sin tocar las
-> estimaciones ni el calendario de arriba. Donde un dato no quedó registrado se dice, no se
-> inventa.
+> Written on December 23, 2026, at delivery close. The previous line is part of the
+> original frozen plan: it is kept and the Retrospective is added below, without touching the
+> estimates or the schedule above. Where a data point was not recorded, this is stated, not
+> invented.
 
-### 1. Resumen
+### 1. Summary
 
-Se entregaron los 12 módulos planificados en un repositorio público de GitHub, dentro del
-plazo (miércoles 23, 17:27): app Laravel única con Docker, mapa público, reportes
-autenticados (crear, editar, cerrar, listar), API JSON documentada, expiración, límites de
-abuso, autenticación y sistema de diseño. El plan estimaba 33 horas. Las horas reales no se
-registraron de forma sistemática (§4); lo que sí consta es el historial de merges (§5).
+All 12 planned modules were delivered in a public GitHub repository, within the
+deadline (Wednesday 23, 17:27): a single Laravel app with Docker, public map, reports
+for authenticated users (create, edit, close, list), documented JSON API, expiration, abuse limits,
+authentication and a design system. The plan estimated 33 hours. Actual hours were not
+systematically recorded (§4); what is on record is the merge history (§5).
 
-### 2. Qué salió bien
+### 2. What went well
 
-- El primer commit contiene solo `PLAN.md`, `.gitignore` y `.gitattributes` (T01/R4), y cada
-  módulo se integró con su rama y sus pull requests (#1 a #40): el historial se puede
-  revisar commit a commit (L290).
-- `ARCHITECTURE.md` se escribió como borrador el primer día y se completó con cada módulo:
-  al cierre tiene las 9 casillas en `[x]` y todos los ADR contrastados con el código.
-- Los tests corren contra PostgreSQL + PostGIS reales desde el principio (D18, R24): nunca
-  hubo una sorpresa de «funciona en SQLite». La suite final son 327 tests.
-- El orden M07 antes que M02 evitó re-estilizar las pantallas de autenticación.
-- La documentación de la API (`docs/openapi.yaml`, OpenAPI 3.1) se hizo junto al endpoint
-  (M06) y no se dejó para el final.
+- The first commit contains only `PLAN.md`, `.gitignore` and `.gitattributes` (T01/R4), and each
+  module was merged with its branch and pull requests (#1 to #40): the history can be
+  reviewed commit by commit (L290).
+- `ARCHITECTURE.md` was written as a draft on the first day and completed with each module:
+  at close it has all 9 boxes ticked `[x]` and all ADRs checked against the code.
+- Tests have run against real PostgreSQL + PostGIS from the start (D18, R24): there was never
+  a "works on SQLite" surprise. The final suite is 327 tests.
+- Running M07 before M02 avoided restyling the authentication screens.
+- The API documentation (`docs/openapi.yaml`, OpenAPI 3.1) was written alongside the endpoint
+  (M06) and was not left for the end.
 
-### 3. Qué costó más de lo estimado
+### 3. What cost more than estimated
 
-- **M03:** estimado ~930 líneas y salieron ~2.100 con tests (D122, `size:exception`). Los
-  tests dominan el volumen.
-- **M02 y M04:** también superaron el presupuesto de 400 líneas por sub-rama (D66; M04,
-  ~811 líneas en 9 commits).
-- **M09:** la estimación era 5 h, pero sus PRs (#20 a #32 y #40) se merguearon el 23 entre
-  las 04:29 y las 11:21: se llevó gran parte de la madrugada.
-- **El calendario** subestimó la secuencia completa: el martes concentraba demasiado
-  trabajo y se materializó el riesgo R27. Los builds de Docker en Windows (R8) también suman
-  tiempo muerto.
+- **M03:** estimated ~930 lines and came out at ~2.100 with tests (D122, `size:exception`). The
+the tests dominate the volume.
+- **M02 and M04:** they also exceeded the 400-line budget per sub-branch (D66; M04,
+  ~811 lines in 9 commits).
+- **M09:** the estimate was 5 h, but its PRs (#20 to #32 and #40) were merged on the 23rd between
+  04:29 and 11:21: it took up much of the early morning.
+- **The schedule** underestimated the full sequence: Tuesday concentrated too much
+  work and risk R27 materialized. Docker builds on Windows (R8) also add
+  idle time.
 
-### 4. Estimado vs real (horas)
+### 4. Estimated vs actual (hours)
 
-Fuente prevista: las descripciones de los PR (PLAN §3). **No están registradas de forma
-sistemática**: solo M01 y M07 dejaron tablas de tiempos parciales, y M04 se aproximó por
-timestamps de commits (`RETRO-NOTAS.md`). Las horas de pared además no equivalen a horas
-humanas: buena parte del trabajo se hizo con subagentes de IA en paralelo.
+Planned source: the PR descriptions (PLAN §3). **They were not recorded in a
+systematic way**: only M01 and M07 left partial time tables, and M04 was estimated from
+commit timestamps (`RETRO-NOTAS.md`). Wall-clock hours also do not equal human hours:
+a large part of the work was done with AI subagents in parallel.
 
-| Módulo | Estimado | Real registrado | Nota |
+| Module | Estimated | Recorded actual | Note |
 |---|---|---|---|
 | M00 | 2,25 h | — | |
-| M01 | 4,25 h | tabla parcial (PR #2) | parte se hizo en el sandbox nocturno |
-| M07 | 2,5 h | tabla parcial (PR #3) | |
+| M01 | 4.25 h | partial table (PR #2) | part was done in the overnight sandbox |
+| M07 | 2.5 h | partial table (PR #3) | |
 | M02 | 2 h | — | `size:exception` (D66) |
-| M03 | 3,5 h | — | ~930 → ~2.100 líneas (D122) |
-| M04 | 1,75 h | ~2 h 10 de sesión completa | aproximado por timestamps |
+| M03 | 3.5 h | — | ~930 → ~2,100 lines (D122) |
+| M04 | 1.75 h | ~2 h 10 min of full session | estimated from timestamps |
 | M05 | 1,75 h | — | |
 | M06 | 2,25 h | — | |
 | M08 | 2,75 h | — | |
 | M09 | 5 h | — | 12 PRs |
-| M10 | 2,25 h | — | PRs #33 a #39 |
-| M11 | 2,75 h | — | esta entrega |
-| **Total** | **33 h** | **[sin registro completo]** | |
+| M10 | 2.25 h | — | PRs #33 to #39 |
+| M11 | 2.75 h | — | this delivery |
+| **Total** | **33 h** | **[no complete record]** | |
 
-### 5. Calendario: planificado vs real
+### 5. Schedule: planned vs actual
 
-Horas locales (UTC−3), tomadas de los merges de git y de los PR.
+Local hours (UTC−3), taken from git merges and the PRs.
 
-| Día (plan) | Planificado | Real |
+| Day (plan) | Planned | Actual |
 |---|---|---|
-| Sáb 19 | M00, M01 | M00 (12:48) y M01 (23:11) ✅ |
-| Dom 20 | M07, M02, M03 | Solo M07 (17:04) ❌ |
-| Lun 21 | M04, M05, M06, M08, M09 (9.1) | M02 (16:28) y M08 (16:48); el resto no |
-| Mar 22 | M09 (resto), M10, M11 | M03 (00:33), M04 (15:59), M05 (20:35) y M06 (21:54) |
-| Mié 23 (reserva) | — | M09 (06:51 y 11:21), M10 (PRs #33-#39 en su tracker) y M11 (entrega) |
+| Sat 19 | M00, M01 | M00 (12:48) and M01 (23:11) ✅ |
+| Sun 20 | M07, M02, M03 | Only M07 (17:04) ❌ |
+| Mon 21 | M04, M05, M06, M08, M09 (9.1) | M02 (16:28) and M08 (16:48); the rest did not |
+| Tue 22 | M09 (rest), M10, M11 | M03 (00:33), M04 (15:59), M05 (20:35) and M06 (21:54) |
+| Wed 23 (buffer) | — | M09 (06:51 and 11:21), M10 (PRs #33-#39 in its tracker) and M11 (delivery) |
 
-Desvío neto: ~1,5 días de atraso frente al plan, absorbidos por el día de reserva.
+Net deviation: ~1.5 days behind plan, absorbed by the buffer day.
 
-### 6. Discrepancias entre `PLAN.md` y la implementación
+### 6. Discrepancies between `PLAN.md` and the implementation
 
-No son errores del plan: es el plan congelado (T02).
-- Terminología: `ARCHITECTURE.md` dice «creación» donde el plan dice «alta» (`created_at`).
-- Test runner: PHPUnit 12 (D18), no Pest. La imagen corre PHP 8.4, que cumple el 8.3+ del
-  enunciado (L59).
-- M02: el plan decía «Fortify sin vistas propias» (L89) y se terminaron vistas Blade propias.
-- M03: el plan decía límites de validación desde configuración (L101) y se usaron constantes
-  en `OutageRules`; `config/outages.php` quedó para límites de uso y bbox (D98).
-- M03: el plan decía que cada Action revalida que siga activo (L102); el cierre de un
-  reporte ya cerrado quedó idempotente (D108).
-- M08: el plan hablaba de íconos empaquetados con Vite (L141); se usa `divIcon` (D80).
-- M01: parte del trabajo se hizo de noche en el sandbox.
+These are not plan errors: it is the frozen plan (T02).
+- Terminology: `ARCHITECTURE.md` says "creation" where the plan says "alta" (`created_at`).
+- Test runner: PHPUnit 12 (D18), not Pest. The image runs PHP 8.4, which meets the 8.3+ requirement from
+  the brief (L59).
+- M02: the plan said "Fortify without its own views" (L89), and custom Blade views ended up being built.
+- M03: the plan said validation limits come from config (L101), and constants were used
+  in `OutageRules`; `config/outages.php` was kept for usage limits and bbox (D98).
+- M03: the plan said each Action re-validates that it is still active (L102); closing an
+  already closed report was made idempotent (D108).
+- M08: the plan referred to icons bundled with Vite (L141); `divIcon` is used instead (D80).
+- M01: part of the work was done at night in the sandbox.
 
-### 7. Qué haría distinto
+### 7. What I would do differently
 
-- Presupuestar los módulos por líneas de tests incluidas: el plan subestimó el volumen real.
-- No concentrar tres módulos en un día (domingo 20): el calendario se cumplió el sábado y se
-  rompió el domingo.
-- Registrar horas reales por PR desde el primer módulo: el plan lo pedía y no se cumplió, así
-  que la comparación de horas de §4 queda incompleta.
-- Reservar la instalación limpia con más margen que el día de la entrega.
+- Budget modules including test lines: the plan underestimated the real volume.
+- Do not concentrate three modules on one day (Sunday 20): the schedule was met on Saturday and
+  broke down on Sunday.
+- Record actual hours per PR from the first module: the plan asked for it and it was not done, so
+  the hours comparison in §4 remains incomplete.
+- Schedule the clean install with more margin than the delivery day.
 
-### 8. Pendientes / fuera de alcance
+### 8. Pending / out of scope
 
-- Funcionalidades opcionales: ninguna implementada (sección 10 del enunciado: solo con todo
-  lo obligatorio en verde).
-- Al escribir esta sección quedaban pendientes el merge final de M10 y de M11 a `main`, y el
-  envío del correo de entrega con la URL del repositorio.
+- Optional features: none implemented (section 10 of the brief: only with everything
+  mandatory passing).
+- When this section was written, the final merge of M10 and M11 into `main` and the
+  sending of the delivery email with the repository URL were still pending.
 

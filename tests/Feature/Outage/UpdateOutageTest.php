@@ -30,7 +30,7 @@ final class UpdateOutageTest extends TestCase
             'radius_km' => 7.5,
             'duration_type' => 'fixed',
             'hours' => 6,
-            'description' => 'Corte editado',
+            'description' => 'Outage edited',
             ...$overrides,
         ]);
     }
@@ -54,12 +54,12 @@ final class UpdateOutageTest extends TestCase
         try {
             $callback();
         } catch (\Throwable $thrown) {
-            $this->assertInstanceOf($expected, $thrown, sprintf('Se lanzó %s en lugar de %s.', $thrown::class, $expected));
+            $this->assertInstanceOf($expected, $thrown, sprintf('Threw %s instead of %s.', $thrown::class, $expected));
 
             return $thrown;
         }
 
-        $this->fail(sprintf('Se esperaba %s y no se lanzó nada.', $expected));
+        $this->fail(sprintf('Expected %s but nothing was thrown.', $expected));
     }
 
     /**
@@ -90,7 +90,7 @@ final class UpdateOutageTest extends TestCase
         $updated = $this->update($owner, $outage, ['hours' => 6]);
 
         $this->assertSame(7500, $updated->radius_m);
-        $this->assertSame('Corte editado', $updated->description);
+        $this->assertSame('Outage edited', $updated->description);
         $this->assertSame(DurationType::Fixed, $updated->duration_type);
         $this->assertTrue($updated->expires_at->equalTo(now()->addHours(12)));
     }
@@ -150,7 +150,7 @@ final class UpdateOutageTest extends TestCase
 
         $exception = $this->assertRejected(fn () => $this->update($owner, $outage, ['hours' => 70]), ValidationException::class);
 
-        $this->assertSame('La duración no puede superar las 72 horas desde la creación.', $exception->errors()['hours'][0]);
+        $this->assertSame('The duration cannot exceed 72 hours from creation.', $exception->errors()['hours'][0]);
         $this->assertSame($before, $this->snapshot($outage));
     }
 
@@ -163,7 +163,7 @@ final class UpdateOutageTest extends TestCase
 
         $exception = $this->assertRejected(fn () => $this->update($owner, $outage, ['hours' => -6]), ValidationException::class);
 
-        $this->assertSame('La nueva duración debe quedar en el futuro.', $exception->errors()['hours'][0]);
+        $this->assertSame('The new duration must be in the future.', $exception->errors()['hours'][0]);
         $this->assertSame($before, $this->snapshot($outage));
     }
 

@@ -79,7 +79,7 @@ final class OutageLimitsTest extends TestCase
             ->assertStatus(429)
             ->assertHeader('Retry-After', '90')
             ->assertJson([
-                'message' => 'Llegaste al límite de 4 reportes por hora. Puedes volver a reportar en 2 minutos.',
+                'message' => "You've reached the limit of 4 outages per hour. You can report again in 2 minutes.",
             ]);
 
         // Triangulation: a different limit and a wait that rounds to a single minute.
@@ -89,7 +89,7 @@ final class OutageLimitsTest extends TestCase
             ->assertStatus(429)
             ->assertHeader('Retry-After', '30')
             ->assertJson([
-                'message' => 'Llegaste al límite de 1 reporte por hora. Puedes volver a reportar en 1 minuto.',
+                'message' => "You've reached the limit of 1 outage per hour. You can report again in 1 minute.",
             ]);
     }
 
@@ -112,10 +112,10 @@ final class OutageLimitsTest extends TestCase
         $response = $this->getJson('/_test/outages/hourly-limit?retry=90', ['X-Livewire' => 'true']);
 
         $response->assertHeaderMissing('Retry-After');
-        // ASCII substring on purpose: json_encode escapes the accented «í»
-        // as \u00ed, so asserting the literal message would always pass.
+        // A fragment without the apostrophe, on purpose: the real message is
+        // "You've reached the limit of ...", and this must fail if OUR JSON renders.
         $this->assertStringNotContainsString(
-            'Llegaste',
+            'reached the limit',
             (string) $response->getContent(),
         );
     }
@@ -132,7 +132,7 @@ final class OutageLimitsTest extends TestCase
             ->post('/_test/outages/html-limit')
             ->assertRedirect('/reports/create')
             ->assertSessionHasErrors([
-                'limit' => 'Llegaste al límite de 4 reportes por hora. Puedes volver a reportar en 2 minutos.',
+                'limit' => "You've reached the limit of 4 outages per hour. You can report again in 2 minutes.",
             ]);
     }
 
@@ -146,7 +146,7 @@ final class OutageLimitsTest extends TestCase
             ->assertStatus(422)
             ->assertHeaderMissing('Retry-After')
             ->assertJson([
-                'message' => 'Ya tienes 2 cortes activos. Cierra uno antes de crear otro.',
+                'message' => 'You already have 2 active outages. Close one before creating another.',
             ]);
 
         // Triangulation: singular agreement when the configured maximum is one.
@@ -155,7 +155,7 @@ final class OutageLimitsTest extends TestCase
         $this->getJson('/_test/outages/active-limit')
             ->assertStatus(422)
             ->assertJson([
-                'message' => 'Ya tienes 1 corte activo. Cierra uno antes de crear otro.',
+                'message' => 'You already have 1 active outage. Close one before creating another.',
             ]);
     }
 
@@ -174,7 +174,7 @@ final class OutageLimitsTest extends TestCase
             ->assertStatus(429)
             ->assertHeader('Retry-After', '90')
             ->assertJson([
-                'message' => 'Llegaste al límite de 4 reportes por hora. Puedes volver a reportar en 2 minutos.',
+                'message' => "You've reached the limit of 4 outages per hour. You can report again in 2 minutes.",
             ]);
     }
 
@@ -204,7 +204,7 @@ final class OutageLimitsTest extends TestCase
             'radius_km' => 5.0,
             'duration_type' => 'fixed',
             'hours' => 6,
-            'description' => 'Corte de prueba',
+            'description' => 'Test outage',
             ...$overrides,
         ]);
     }
@@ -263,7 +263,7 @@ final class OutageLimitsTest extends TestCase
             // 503 without Retry-After and a neutral message (D134).
             $this->assertSame(503, $e->status());
             $this->assertNull($e->retryAfterSeconds());
-            $this->assertSame('No se pueden crear reportes en este momento.', $e->userMessage());
+            $this->assertSame('Reports cannot be created at this time.', $e->userMessage());
         }
 
         $this->assertSame(0, Outage::where('user_id', $user->id)->count());
@@ -294,7 +294,7 @@ final class OutageLimitsTest extends TestCase
         $this->getJson('/_test/outages/misconfigured')
             ->assertStatus(503)
             ->assertHeaderMissing('Retry-After')
-            ->assertJson(['message' => 'No se pueden crear reportes en este momento.']);
+            ->assertJson(['message' => 'Reports cannot be created at this time.']);
     }
 
     public function test_invalid_limits_report_a_neutral_message_and_log_it(): void
@@ -302,7 +302,7 @@ final class OutageLimitsTest extends TestCase
         Log::spy();
         $user = User::factory()->create();
         $action = new CreateOutage;
-        $neutral = 'No se pueden crear reportes en este momento.';
+        $neutral = 'Reports cannot be created at this time.';
 
         config(['outages.max_per_hour' => 0, 'outages.max_active' => 100]);
 
@@ -310,7 +310,7 @@ final class OutageLimitsTest extends TestCase
             $action->handle($user, $this->data());
             $this->fail('Expected OutageLimitsMisconfigured to be thrown.');
         } catch (OutageLimitsMisconfigured $e) {
-            // Never "Llegaste al límite de 0 reportes por hora".
+            // Never "You have reached the limit of 0 outages per hour".
             $this->assertSame($neutral, $e->userMessage());
         }
 
@@ -320,7 +320,7 @@ final class OutageLimitsTest extends TestCase
             $action->handle($user, $this->data());
             $this->fail('Expected OutageLimitsMisconfigured to be thrown.');
         } catch (OutageLimitsMisconfigured $e) {
-            // Never "Ya tienes 0 cortes activos".
+            // Never "You already have 0 active outages".
             $this->assertSame($neutral, $e->userMessage());
         }
 
@@ -443,7 +443,7 @@ final class OutageLimitsTest extends TestCase
             'duration_type' => 'fixed',
             'hours' => 1,
             'radius_km' => 3.0,
-            'description' => 'Corte editado',
+            'description' => 'Outage edited',
         ]));
 
         // Still one slot left: this passes only if the edit did not hit().

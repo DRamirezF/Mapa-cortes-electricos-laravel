@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 use Throwable;
 
 /**
- * Closes an outage ("La electricidad ha vuelto"). Idempotent: closing an
+ * Closes an outage ("Power is back"). Idempotent: closing an
  * already closed outage returns it untouched (D94, D108, D112).
  */
 final class CloseOutage

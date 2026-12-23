@@ -28,7 +28,7 @@ final class DemoOutagesSeeder extends Seeder
 
         $user = User::firstOrCreate(
             ['email' => 'demo@example.com'],
-            ['name' => 'Usuario demo', 'password' => 'password'],
+            ['name' => 'Demo user', 'password' => 'password'],
         );
 
         if (Outage::where('user_id', $user->id)->exists()) {
@@ -36,11 +36,11 @@ final class DemoOutagesSeeder extends Seeder
         }
 
         $active = [
-            ['lat' => 10.1620, 'lng' => -68.0077, 'radius_m' => 3000, 'description' => 'Corte en el centro de Valencia'],
-            ['lat' => 10.1830, 'lng' => -68.0020, 'radius_m' => 1500, 'description' => 'Falla en el Prebo'],
-            ['lat' => 10.2470, 'lng' => -68.0100, 'radius_m' => 8000, 'description' => 'Zona de Naguanagua afectada'],
-            ['lat' => 10.2310, 'lng' => -68.0160, 'radius_m' => 5000, 'description' => 'San Diego sin servicio'],
-            ['lat' => 10.1740, 'lng' => -67.9300, 'radius_m' => 4000, 'description' => 'Corte en Los Guayos'],
+            ['lat' => 10.1620, 'lng' => -68.0077, 'radius_m' => 3000, 'description' => 'Outage in central Valencia'],
+            ['lat' => 10.1830, 'lng' => -68.0020, 'radius_m' => 1500, 'description' => 'Fault in Prebo'],
+            ['lat' => 10.2470, 'lng' => -68.0100, 'radius_m' => 8000, 'description' => 'Affected area in Naguanagua'],
+            ['lat' => 10.2310, 'lng' => -68.0160, 'radius_m' => 5000, 'description' => 'No service in San Diego'],
+            ['lat' => 10.1740, 'lng' => -67.9300, 'radius_m' => 4000, 'description' => 'Outage in Los Guayos'],
         ];
 
         foreach ($active as $attributes) {
@@ -51,14 +51,14 @@ final class DemoOutagesSeeder extends Seeder
             'lat' => 10.2000,
             'lng' => -68.0000,
             'radius_m' => 7000,
-            'description' => 'Valencia norte hasta que se restablezca',
+            'description' => 'North Valencia until service is restored',
         ]);
 
         Outage::factory()->for($user)->closed()->create([
             'lat' => 10.1500,
             'lng' => -68.0300,
             'radius_m' => 1200,
-            'description' => 'Ya volvió la luz en San Vicente',
+            'description' => 'Power is already back in San Vicente',
         ]);
     }
 }

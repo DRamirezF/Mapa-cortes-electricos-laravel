@@ -31,7 +31,7 @@ class LoginTest extends TestCase
             $this->from('/login')
                 ->post('/login', ['email' => $email, 'password' => 'incorrecta'])
                 ->assertRedirect('/login')
-                ->assertSessionHasErrors(['email' => 'Usuario o contraseña incorrectos.'])
+                ->assertSessionHasErrors(['email' => 'Incorrect email or password.'])
                 ->assertSessionDoesntHaveErrors(['password']);
 
             $this->assertGuest();
@@ -54,8 +54,8 @@ class LoginTest extends TestCase
             ->post('/login', ['email' => '', 'password' => ''])
             ->assertRedirect('/login')
             ->assertSessionHasErrors([
-                'email' => 'El campo correo electrónico es obligatorio.',
-                'password' => 'El campo contraseña es obligatorio.',
+                'email' => 'The email field is required.',
+                'password' => 'The password field is required.',
             ]);
 
         $this->assertGuest();

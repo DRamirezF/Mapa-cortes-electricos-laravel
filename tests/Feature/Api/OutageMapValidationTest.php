@@ -10,11 +10,11 @@ use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * Validación del bbox del mapa público (REQ-02..REQ-08).
+ * Validation of the public map bbox (REQ-02..REQ-08).
  *
- * La ruta y el controlador llegan en A2/C2, así que el rojo se mantiene hasta
- * C2: antes de A2 la respuesta es 404 y, entre A2 y C2, puede ser un 500 si la
- * ruta existe pero el controlador todavía no está completo (rojo documentado
+ * The route and controller arrive in A2/C2, so the failure stays until
+ * C2: before A2 the response is 404 and, between A2 and C2, it can be a 500 if the
+ * route exists but the controller is not yet complete (documented red
  * en tasks.md, T-A3).
  */
 final class OutageMapValidationTest extends TestCase
@@ -37,8 +37,8 @@ final class OutageMapValidationTest extends TestCase
     {
         $this->getJson('/api/v1/outages')
             ->assertStatus(422)
-            ->assertJsonPath('message', 'El parámetro bbox es obligatorio.')
-            ->assertJsonPath('errors.bbox.0', 'El parámetro bbox es obligatorio.');
+            ->assertJsonPath('message', 'The bbox parameter is required.')
+            ->assertJsonPath('errors.bbox.0', 'The bbox parameter is required.');
     }
 
     public function test_empty_bbox_is_422(): void
@@ -46,18 +46,18 @@ final class OutageMapValidationTest extends TestCase
         $this->getJson($this->mapUrl(''))
             ->assertStatus(422)
             ->assertJsonValidationErrors('bbox')
-            ->assertJsonPath('errors.bbox.0', 'El parámetro bbox es obligatorio.');
+            ->assertJsonPath('errors.bbox.0', 'The bbox parameter is required.');
     }
 
     public function test_valid_bbox_is_rejected_when_the_area_cap_is_misconfigured(): void
     {
-        // Fail closed: sin un tope de área positivo se rechaza incluso un bbox válido.
+        // Fail closed: without a positive area cap, even a valid bbox is rejected.
         config(['map.max_bbox_area' => 0]);
 
         $this->getJson($this->mapUrl('-1,-1,1,1'))
             ->assertStatus(422)
             ->assertJsonValidationErrors('bbox')
-            ->assertJsonPath('errors.bbox.0', 'El área visible es demasiado grande; acerca el mapa.');
+            ->assertJsonPath('errors.bbox.0', 'The visible area is too large; zoom the map in.');
     }
 
     public function test_malformed_bbox_is_422(): void
@@ -71,7 +71,7 @@ final class OutageMapValidationTest extends TestCase
             $this->getJson($this->mapUrl($bbox))
                 ->assertStatus(422)
                 ->assertJsonValidationErrors('bbox')
-                ->assertJsonPath('errors.bbox.0', 'El bbox debe tener el formato minLng,minLat,maxLng,maxLat.');
+                ->assertJsonPath('errors.bbox.0', 'The bbox must have the format minLng,minLat,maxLng,maxLat.');
         }
     }
 
@@ -83,7 +83,7 @@ final class OutageMapValidationTest extends TestCase
             $this->getJson($this->mapUrl($bbox))
                 ->assertStatus(422)
                 ->assertJsonValidationErrors('bbox')
-                ->assertJsonPath('errors.bbox.0', 'El bbox está fuera de rango: latitud -90..90 y longitud -180..180.');
+                ->assertJsonPath('errors.bbox.0', 'The bbox is out of range: latitude -90..90 and longitude -180..180.');
         }
     }
 
@@ -95,40 +95,40 @@ final class OutageMapValidationTest extends TestCase
             $this->getJson($this->mapUrl($bbox))
                 ->assertStatus(422)
                 ->assertJsonValidationErrors('bbox')
-                ->assertJsonPath('errors.bbox.0', 'El bbox debe cumplir minLng < maxLng y minLat < maxLat.');
+                ->assertJsonPath('errors.bbox.0', 'The bbox must satisfy minLng < maxLng and minLat < maxLat.');
         }
     }
 
     public function test_bbox_over_the_area_cap_is_422(): void
     {
-        // 360 × 180 = 64 800 grados², muy por encima del tope de 4.
+        // 360 × 180 = 64 800 degrees², far above the cap of 4.
         $this->getJson($this->mapUrl('-180,-90,180,90'))
             ->assertStatus(422)
             ->assertJsonValidationErrors('bbox')
-            ->assertJsonPath('errors.bbox.0', 'El área visible es demasiado grande; acerca el mapa.');
+            ->assertJsonPath('errors.bbox.0', 'The visible area is too large; zoom the map in.');
     }
 
     public function test_thin_global_bbox_is_422_by_span_even_with_a_small_area(): void
     {
-        // Área 360 × 0.01 = 3.6 (bajo el tope de 4) pero span 360 (sobre el de 2):
-        // el tope de span tiene que morder por sí solo.
+        // Area 360 × 0.01 = 3.6 (under the cap of 4) but span 360 (over the cap of 2):
+        // the span cap must catch it on its own.
         $this->getJson($this->mapUrl('-180,-0.005,180,0.005'))
             ->assertStatus(422)
             ->assertJsonValidationErrors('bbox')
-            ->assertJsonPath('errors.bbox.0', 'El área visible es demasiado grande; acerca el mapa.');
+            ->assertJsonPath('errors.bbox.0', 'The visible area is too large; zoom the map in.');
     }
 
     public function test_bbox_at_both_caps_is_accepted(): void
     {
-        // Área 2 × 2 = 4 y span 2: exactamente en ambos topes (el borde se acepta).
+        // Area 2 × 2 = 4 and span 2: exactly at both caps (the edge is accepted).
         $this->getJson($this->mapUrl('-1,-1,1,1'))
             ->assertOk();
     }
 
     public function test_overlong_bbox_is_422(): void
     {
-        // Con forma válida (cuatro números) pero de más de 80 caracteres: el
-        // error debe ser el de longitud, no el de formato.
+        // Valid shape (four numbers) but over 80 characters: the
+        // error must be the length error, not the format error.
         $overlong = '-123.'.str_repeat('1', 20)
             .',-90.'.str_repeat('1', 20)
             .',123.'.str_repeat('1', 20)
@@ -137,7 +137,7 @@ final class OutageMapValidationTest extends TestCase
         $this->getJson($this->mapUrl($overlong))
             ->assertStatus(422)
             ->assertJsonValidationErrors('bbox')
-            ->assertJsonPath('errors.bbox.0', 'El bbox es demasiado largo.');
+            ->assertJsonPath('errors.bbox.0', 'The bbox is too long.');
     }
 
     public function test_bbox_with_sql_metacharacters_is_422_and_the_table_survives(): void
@@ -145,7 +145,7 @@ final class OutageMapValidationTest extends TestCase
         $this->getJson($this->mapUrl('1);DROP TABLE outages;--'))
             ->assertStatus(422)
             ->assertJsonValidationErrors('bbox')
-            ->assertJsonPath('errors.bbox.0', 'El bbox debe tener el formato minLng,minLat,maxLng,maxLat.');
+            ->assertJsonPath('errors.bbox.0', 'The bbox must have the format minLng,minLat,maxLng,maxLat.');
 
         $this->assertTrue(Schema::hasTable('outages'));
         $this->assertDatabaseCount('outages', 1);

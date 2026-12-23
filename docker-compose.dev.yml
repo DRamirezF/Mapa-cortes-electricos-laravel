@@ -1,8 +1,8 @@
-# Entorno de desarrollo: código montado como volumen + etapa con dependencias de
-# desarrollo (tests, Pint, Larastan).
-# Uso: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+# Development environment: code mounted as a volume + stage with development dependencies
+# (tests, Pint, Larastan).
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 x-dev: &dev
-  # Nombre propio para que la imagen de desarrollo no pise la de producción.
+  # Dedicated name so the development image does not overwrite the production one.
   image: mapa-app:dev
   build:
     target: dev
@@ -19,7 +19,7 @@ x-dev: &dev
     - ./lang:/var/www/html/lang
     - ./bootstrap/app.php:/var/www/html/bootstrap/app.php:ro
     - ./bootstrap/providers.php:/var/www/html/bootstrap/providers.php:ro
-    # Sin :ro: `composer require` dentro del contenedor tiene que escribirlos.
+    # No :ro: `composer require` inside the container has to write them.
     - ./composer.json:/var/www/html/composer.json
     - ./composer.lock:/var/www/html/composer.lock
 

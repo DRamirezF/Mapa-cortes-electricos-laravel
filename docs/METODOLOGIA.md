@@ -1,59 +1,59 @@
-# Metodología de trabajo
+# Working methodology
 
-Este documento describe cómo se desarrolló el proyecto: qué hizo la persona, qué delegó en herramientas de IA, cómo verificó cada paso y qué módulos se trabajaron en paralelo o en serie. Su objetivo es que cualquier decisión del código pueda rastrearse hasta su origen.
+This document describes how the project was developed: what the person did, what was delegated to AI tools, how each step was verified, and which modules were worked on in parallel or in series. Its goal is that any code decision can be traced back to its origin.
 
-## Principio
+## Principle
 
-La IA propone y la persona decide. La persona responde por cada línea entregada. Ninguna salida de la IA entra al repositorio sin revisión humana y sin verificación independiente.
+The AI proposes and the person decides. The person is accountable for every line delivered. No AI output enters the repository without human review and independent verification.
 
-## Pipeline por módulo
+## Pipeline per module
 
-Los módulos (M00 a M11) siguieron el mismo ciclo:
+The modules (M00 to M11) followed the same cycle:
 
 ```mermaid
 flowchart LR
-    subgraph MXX[Módulo MXX]
+    subgraph MXX[Module MXX]
         direction LR
-        I[Investigación] --> K[Contexto]
-        N[Investigación nocturna] --> K
-        K --> P[Propuesta, spec y design]
-        P --> T[Tasks atómicas]
+        I[Research] --> K[Context]
+        N[Overnight research] --> K
+        K --> P[Proposal, spec and design]
+        P --> T[Atomic tasks]
         T --> A[Apply]
-        A --> V[Verify con otro modelo]
-        V -->|hallazgos| A
-        V --> R[Revisión manual]
-        R -->|hallazgo| A
-        R -->|aprobada| L[PR listo]
+        A --> V[Verify with another model]
+        V -->|findings| A
+        V --> R[Manual review]
+        R -->|finding| A
+        R -->|approved| L[PR ready]
     end
 ```
 
-La investigación de día y la investigación nocturna corren en paralelo, y ambas alimentan el contexto del módulo.
+Daytime research and overnight research run in parallel, and both feed the module's context.
 
-| Fase | Qué produce |
+| Phase | Output |
 |---|---|
-| Investigación (diurna) | Hallazgos verificados contra el enunciado y el código |
-| Investigación nocturna | Informes de la cadena nocturna, como insumo sin revisión previa |
-| Contexto | Guardarraíles, requisitos con su línea de origen y estado real del repo |
-| Propuesta, spec y design | Alcance, requisitos verificables y decisiones con alternativas |
-| Tasks | Tareas de una sola acción, con dueño único por archivo y corte de PRs |
-| Apply | Código y tests por slice |
-| Verify | Veredicto: aprobado, aprobado con advertencias o rechazado |
-| Revisión manual | Lectura y prueba en el navegador. Aprueba o devuelve hallazgos |
-| PR listo | Slice que pasó verify y revisión manual |
+| Research (daytime) | Findings verified against the brief and the code |
+| Overnight research | Reports from the overnight chain, as input without prior review |
+| Context | Guardrails, requirements with their source line and the real repo state |
+| Proposal, spec and design | Scope, verifiable requirements and decisions with alternatives |
+| Tasks | Single-action tasks, with a single owner per file and PR cut |
+| Apply | Code and tests per slice |
+| Verify | Verdict: approved, approved with warnings, or rejected |
+| Manual review | Reading and testing in the browser. Approves or returns findings |
+| PR ready | Slice that passed verify and manual review |
 
-**Reglas del ciclo:**
+**Cycle rules:**
 
-- Cada tarea cita el requisito que cumple y la decisión que la respalda.
-- Cada archivo tiene un solo dueño dentro de un módulo. Dos tareas nunca escriben el mismo archivo.
-- El verify lo ejecuta un modelo distinto al de apply, en un contexto nuevo. El revisor no hereda los supuestos del autor. En la práctica, el modelo de verify se cambiaba a mano en cada revisión.
-- La revisión manual es la última puerta. Si aprueba, el PR queda listo. Si encuentra un hallazgo, vuelve a Apply.
-- Los hallazgos de verify y de revisión manual se corrigen y se verifican de nuevo. No se avanza con hallazgos de severidad alta abiertos.
+- Each task cites the requirement it fulfills and the decision behind it.
+- Each file has a single owner within a module. Two tasks never write the same file.
+- Verify is run by a different model than apply, in a new context. The reviewer does not inherit the author's assumptions. In practice, the verify model was switched by hand at each review.
+- Manual review is the last gate. If it approves, the PR is ready. If it finds an issue, it goes back to Apply.
+- Verify and manual review findings are fixed and verified again. No progress is made with open high-severity findings.
 
-## Trabajo en paralelo y en serie
+## Parallel and serial work
 
-**Worktrees.** Cada módulo activo tuvo su propio árbol de trabajo (`git worktree`), con su rama y su carpeta. Así se pudo avanzar en dos módulos sin mezclar cambios. Como el stack de Docker es uno solo por equipo, se mantuvo un entorno encendido por vez (lo registró M08). Los worktrees se retiraron después del merge. Las copias sandbox de las noches ya no existen en disco.
+**Worktrees.** Each active module had its own working tree (`git worktree`), with its branch and folder. This allowed two modules to advance without mixing changes. Since the Docker stack is one per machine, only one environment was kept running at a time (recorded by M08). The worktrees were removed after the merge. The overnight sandbox copies no longer exist on disk.
 
-**Dependencias.** El orden entre módulos sigue el grafo de `MODULOS.md`. M07 y M08 no dependen del dominio y pudieron avanzar en paralelo con M03 a M06.
+**Dependencies.** The order between modules follows the graph in `MODULOS.md`. M07 and M08 do not depend on the domain and could advance in parallel with M03 to M06.
 
 ```mermaid
 flowchart LR
@@ -69,138 +69,138 @@ flowchart LR
     M09 --> M11
     M10 --> M11
 
-    subgraph PAR[Solapamientos observados]
+    subgraph PAR[Observed overlaps]
         direction TB
-        P1[M05 ∥ M06 · 22 dic]
-        P2[M02 ∥ M08 · 21 dic]
-        P3[M09 ∥ M10 · 23 dic, unos 30 min]
-        P4[M10 ∥ M11 Fase A · 23 dic]
+        P1[M05 ∥ M06 · Dec 22]
+        P2[M02 ∥ M08 · Dec 21]
+        P3[M09 ∥ M10 · Dec 23, about 30 min]
+        P4[M10 ∥ M11 Phase A · Dec 23]
     end
 ```
 
-**En paralelo (con evidencia):**
+**In parallel (with evidence):**
 
-- **M05 y M06 (22 dic):** se solaparon de 19:54 a 20:18. El `tasks.md` de M06 lo registra como previsto.
-- **M02 y M08 (21 dic):** M08 se hizo dentro de la ventana de M02. El paquete de M08 lo registra.
-- **M09 y M10 (23 dic):** unos 30 minutos, mientras M09 cerraba su rama tracker.
-- **M10 y M11 (23 dic):** la Fase A de M11 (documentación) corrió con M10 en curso.
-- **Noches:** la investigación corrió en paralelo (carril A, solo lectura) y la escritura en serie (carril B).
+- **M05 and M06 (Dec 22):** they overlapped from 19:54 to 20:18. M06's `tasks.md` records it as planned.
+- **M02 and M08 (Dec 21):** M08 was done within M02's window. M08's package records it.
+- **M09 and M10 (Dec 23):** about 30 minutes, while M09 was closing its tracker branch.
+- **M10 and M11 (Dec 23):** M11's Phase A (documentation) ran while M10 was in progress.
+- **Overnights:** research ran in parallel (lane A, read-only) and writing ran in series (lane B).
 
-**En serie (por dependencia):** M00 → M01 → M02 → M03 → M04 → M09 → M11, y M03 → M05 y M06 → M10 → M11. Dentro de cada módulo, las fases van en serie, y los slices de apply también, porque cada rama depende del PR anterior.
+**In series (by dependency):** M00 → M01 → M02 → M03 → M04 → M09 → M11, and M03 → M05 and M06 → M10 → M11. Within each module, the phases run in series, and the apply slices too, because each branch depends on the previous PR.
 
-**Excepción a registrar:** M07 se hizo primero en el sandbox de la noche 1 y después se llevó a su rama. No es paralelo a M01: su commit es anterior, y la dependencia en la rama real se cumplió al integrarlo.
+**Exception to record:** M07 was first done in the night-1 sandbox and then moved to its branch. It is not parallel to M01: its commit is earlier, and the dependency on the real branch was met when integrating it.
 
-## Casos por módulo
+## Cases per module
 
-### M00 · Plan y arquitectura
-- **Qué se hizo:** `ARCHITECTURE.md` como borrador, con los ADR mínimos y diagramas, integrado en `main` por el PR #1.
-- **Decisión:** se corrigió "Pest" por "PHPUnit 12", porque PHP 8.3 no cumple los requisitos de Pest 5.
-- **Verificación:** revisión contra la sección 7.2 del enunciado. No hay informe de verify del módulo.
-- **Lección:** verificar la versión real de cada dependencia antes de fijarla en un ADR.
+### M00 · Plan and architecture
+- **What was done:** `ARCHITECTURE.md` as a draft, with the minimal ADRs and diagrams, merged into `main` by PR #1.
+- **Decision:** "Pest" was corrected to "PHPUnit 12", because PHP 8.3 does not meet Pest 5's requirements.
+- **Verification:** review against section 7.2 of the brief. There is no verify report for the module.
+- **Lesson:** verify the actual version of each dependency before pinning it in an ADR.
 
-### M01 · Docker y entorno
-- **Qué se hizo:** entorno de seis servicios con Dockerfile multietapa y `.env.example`, integrado por el PR #2.
-- **Decisión:** se probó PHP 8.5, se descartó y se quedó en 8.4 (aprobado el 19 dic).
-- **Verificación:** instalación limpia desde copia limpia, `composer check` y revisión independiente, que dio correcciones (APP_KEY vacía, base de test, healthcheck).
-- **Lección:** la nota de defensa tiene que coincidir con lo que se ejecutó. En M01 hay dos notas que no coinciden sobre el arranque sin caché; antes de citarlo hay que resolverlo.
+### M01 · Docker and environment
+- **What was done:** six-service environment with a multi-stage Dockerfile and `.env.example`, merged by PR #2.
+- **Decision:** PHP 8.5 was tried, discarded, and 8.4 was kept (approved on Dec 19).
+- **Verification:** clean install from a clean copy, `composer check` and independent review, which produced fixes (empty APP_KEY, test database, healthcheck).
+- **Lesson:** the defense notes must match what was actually run. In M01 there are two notes that do not match about the startup without cache; this must be resolved before citing it.
 
-### M02 · Autenticación
-- **Qué se hizo:** Fortify en modo headless, vistas Blade propias, validación en `CreateNewUser` y límite de intentos de inicio de sesión por IP.
-- **Decisión:** un único PR a `main` con `size:exception` (D51, D66), con sub-ramas A y B (D64).
-- **Verificación:** verify A encontró bytes nulos que truncaban datos, un 500 con UTF-8 inválido y `old()` mal usado. Se corrigieron con D70, D71 y `bail` en la Action. El verify B marcó un conflicto con D75 y JS sin decisión registrada.
-- **Lección:** cada pasada de verify encontró fallos reales.
+### M02 · Authentication
+- **What was done:** Fortify in headless mode, custom Blade views, validation in `CreateNewUser` and a per-IP limit on login attempts.
+- **Decision:** a single PR to `main` with `size:exception` (D51, D66), with sub-branches A and B (D64).
+- **Verification:** verify A found null bytes that truncated data, a 500 with invalid UTF-8, and a misused `old()`. They were fixed with D70, D71 and `bail` in the Action. Verify B flagged a conflict with D75 and JS with no recorded decision.
+- **Lesson:** each verify pass found real failures.
 
-### M03 · Dominio de reportes
-- **Qué se hizo:** modelo `Outage` con `geography`, enums, `OutageRules`, DTOs, Policy y cuatro Actions.
-- **Decisión:** se publicó en un PR de unas 2.038 líneas con `size:exception`, frente a un pronóstico de unas 930 (D122). Se documentó el pronóstico fallido en lugar de reescribir commits.
-- **Verificación:** tests con PostgreSQL real y un `EXPLAIN` sobre 100 000 filas. Los tests de dominio de la cola nocturna nunca se ejecutaron.
-- **Lección:** el pronóstico de líneas falló sobre todo por los tests, no por el código de producción.
+### M03 · Report domain
+- **What was done:** `Outage` model with `geography`, enums, `OutageRules`, DTOs, Policy and four Actions.
+- **Decision:** published in a PR of about 2,038 lines with `size:exception`, versus a forecast of about 930 (D122). The failed forecast was documented instead of rewriting commits.
+- **Verification:** tests against real PostgreSQL and an `EXPLAIN` over 100,000 rows. The domain tests from the overnight queue were never run.
+- **Lesson:** the line forecast failed mostly because of the tests, not the production code.
 
-### M04 · Prevención de abusos
-- **Qué se hizo:** dos límites por usuario (5 reportes por hora y 3 activos), dentro de la Action `CreateOutage` con `lockForUpdate`.
-- **Decisión:** el límite vive en la Action y no en la ruta, porque Livewire no pasa por las rutas (D127 a D133).
-- **Verificación:** revisión del PR #9 sin críticos y con dos advertencias. Prueba manual con dos procesos en paralelo: no se pasó del máximo de activos.
-- **Lección:** enforzar la regla donde pasan todas las entradas, no donde pasa una.
+### M04 · Abuse prevention
+- **What was done:** two per-user limits (5 reports per hour and 3 active), inside the `CreateOutage` Action with `lockForUpdate`.
+- **Decision:** the limit lives in the Action and not in the route, because Livewire does not go through routes (D127 to D133).
+- **Verification:** PR #9 review with no critical issues and two warnings. Manual test with two parallel processes: the active maximum was not exceeded.
+- **Lesson:** enforce the rule where all entry points pass, not where one of them does.
 
-### M05 · Expiración
-- **Qué se hizo:** `due()`, `isDue()` y `effectiveStatus()` en el modelo, un job `ExpireOutages` y un scheduler cada minuto. Se entregó en tres PRs.
-- **Decisión:** `active()` usa `>` y `due()` usa `<=` (D135). De dos a tres PRs por tamaño previsto (D139).
-- **Verificación:** verify 1a y 1b con advertencias. Un fallo de base compartida se atribuyó a tests corriendo en paralelo, y desde entonces van en serie. Verify 2 aprobó la suite.
-- **Lección:** la lectura define qué es "activo" y el job solo persiste. Los tests que comparten base van en serie.
+### M05 · Expiration
+- **What was done:** `due()`, `isDue()` and `effectiveStatus()` on the model, an `ExpireOutages` job and a scheduler every minute. Delivered in three PRs.
+- **Decision:** `active()` uses `>` and `due()` uses `<=` (D135). Two to three PRs based on the planned size (D139).
+- **Verification:** verify 1a and 1b with warnings. A shared-database failure was attributed to tests running in parallel, and since then they run in series. Verify 2 approved the suite.
+- **Lesson:** the read defines what "active" means and the job only persists. Tests that share a database run in series.
 
-### M06 · API pública del mapa
-- **Qué se hizo:** `GET /api/v1/outages` con validación del bbox, consulta con `ST_DWithin`, Resource de lista blanca, tope de resultados, throttle y caché por celda.
-- **Decisión:** el contrato OpenAPI se escribió antes del controlador (D140 a D144).
-- **Verificación:** no hay informes de verify en la carpeta del módulo. La verificación consta en los tests y en la revisión posterior.
-- **Corrección:** el redondeo de la celda de caché no contenía el bbox visible; se corrigió y se agregó un test (`4516019`).
-- **Lección:** el contrato antes que la implementación. Un cambio que no lo respete se nota en la documentación.
+### M06 · Public map API
+- **What was done:** `GET /api/v1/outages` with bbox validation, query with `ST_DWithin`, allowlist Resource, results cap, throttle and per-cell cache.
+- **Decision:** the OpenAPI contract was written before the controller (D140 to D144).
+- **Verification:** there are no verify reports in the module folder. Verification is recorded in the tests and the later review.
+- **Fix:** the cache cell rounding did not contain the visible bbox; it was fixed and a test was added (`4516019`).
+- **Lesson:** the contract before the implementation. A change that does not respect it shows up in the documentation.
 
-### M07 · Sistema de diseño
-- **Qué se hizo:** tokens en `@theme`, seis componentes Blade, layout con navbar y páginas de error.
-- **Decisión:** se mantuvo el acento `#E5484D` aunque no cumple AA para texto normal, y se documentó como limitación (D35).
-- **Verificación:** la verificación de la noche (12 tests, Pint y build) es el único registro con fecha. La revisión independiente y Lighthouse que menciona la defensa no tienen informe.
-- **Lección:** cuando dos requisitos chocan, documentar el conflicto en lugar de cambiar el color en silencio.
+### M07 · Design system
+- **What was done:** tokens in `@theme`, six Blade components, layout with navbar and error pages.
+- **Decision:** the `#E5484D` accent was kept even though it does not meet AA for normal text, and it was documented as a limitation (D35).
+- **Verification:** the overnight verification (12 tests, Pint and build) is the only dated record. The independent review and Lighthouse mentioned in the defense have no report.
+- **Lesson:** when two requirements clash, document the conflict instead of silently changing the color.
 
-### M08 · Adaptador del mapa
-- **Qué se hizo:** Leaflet aislado en `outage-map.js` detrás de `<x-map>`, con una instancia por elemento, `destroy()` completo y polling que pausa con la pestaña oculta.
-- **Decisión:** sin runner de pruebas de JavaScript, por presupuesto (D85). La cobertura queda en pruebas de vista y en una lista manual.
-- **Corrección:** `Js::from` emitía una expresión que `JSON.parse` no leía, y el mapa no arrancaba. Se cambió a `json_encode` (D91).
-- **Lección:** el formato de serialización se elige según lo que lee el cliente, no según la comodidad del helper.
+### M08 · Map adapter
+- **What was done:** Leaflet isolated in `outage-map.js` behind `<x-map>`, with one instance per element, full `destroy()` and polling that pauses when the tab is hidden.
+- **Decision:** no JavaScript test runner, due to budget (D85). Coverage relies on view tests and a manual checklist.
+- **Fix:** `Js::from` emitted an expression that `JSON.parse` could not read, and the map would not start. It was changed to `json_encode` (D91).
+- **Lesson:** the serialization format is chosen based on what the client reads, not on the helper's convenience.
 
-### M09 · Pantallas de reportes
-- **Qué se hizo:** tres pantallas Livewire (listado, crear, editar) con Form Objects, cuenta atrás y mapa que habla con el adaptador por eventos DOM.
-- **Decisión:** la persona cuestionó el corte de PRs por el tope de 400 líneas. Se rehízo en siete slices más uno (D169) y se eligió `feature-branch-chain` (D170).
-- **Verificación:** verify por slice, gate de tests, Pint, PHPStan y build, y checklist manual en navegador.
-- **Corrección:** PHPStan no contaba los usos desde `tests/`, y T005 pasó de P1 a P3 (D171). El slice P3 midió 489 líneas frente a unas 373 previstas y se partió en tres PRs (D172).
-- **Lección:** medir el tamaño real antes de publicar un PR.
+### M09 · Report screens
+- **What was done:** three Livewire screens (list, create, edit) with Form Objects, a countdown and a map that talks to the adapter through DOM events.
+- **Decision:** the person questioned the PR cut due to the 400-line cap. It was redone into seven slices plus one (D169) and `feature-branch-chain` was chosen (D170).
+- **Verification:** verify per slice, test gate, Pint, PHPStan and build, and a manual browser checklist.
+- **Fix:** PHPStan did not count usages from `tests/`, and T005 went from P1 to P3 (D171). The P3 slice measured 489 lines versus about 373 planned and was split into three PRs (D172).
+- **Lesson:** measure the real size before publishing a PR.
 
-### M10 · Mapa público
-- **Qué se hizo:** home con mapa público, ruta `/mapa` y panel reutilizable con estados de carga, vacío, error y lista accesible.
-- **Decisión:** la persona aprobó las recomendaciones M10-a a M10-m, y decidió que "Reintentar" ignore el backoff del 429 (F12).
-- **Verificación:** siete verify, revisión manual en navegador y clon limpio de `main`.
-- **Corrección:** el verify P3 rechazó la home por voseo (CRITICAL), en contra de la regla de español neutro. La revisión en navegador encontró un `TypeError` al pedir "Ver todos los cortes": la capa no exponía sus límites. Se corrigió con un grupo de elementos que sí los expone (`e0501a2`).
-- **Lección:** los tests pueden pasar con un código roto. El navegador cazó lo que los tests no veían.
+### M10 · Public map
+- **What was done:** home with the public map, `/mapa` route and a reusable panel with loading, empty and error states and an accessible list.
+- **Decision:** the person approved recommendations M10-a to M10-m, and decided that "Retry" ignores the 429 backoff (F12).
+- **Verification:** seven verifies, manual browser review and a clean clone of `main`.
+- **Fix:** the P3 verify rejected the home for using voseo (CRITICAL), against the neutral-Spanish rule (the UI was in Spanish at the time; the project is now in English). The browser review found a `TypeError` when requesting "View all outages": the layer did not expose its bounds. It was fixed with a group of elements that does expose them (`e0501a2`).
+- **Lesson:** tests can pass with broken code. The browser caught what the tests did not see.
 
-### M11 · Documentación y entrega
-- **Qué se hizo:** README en español neutro, ARCHITECTURE final, OpenAPI y Retrospectiva.
-- **Decisión:** el README en español neutro, contra la recomendación inicial (D192). El seeder se mantuvo con 7 cortes y se alinearon los tests (D193).
-- **Verificación:** dos instalaciones limpias desde un clon público. La segunda sin imágenes ni contenedores previos.
-- **Corrección:** en el clon de `main` la suite estaba en rojo, porque el test esperaba 3 cortes y el seeder crea 7. Se corrigió en el PR #45.
-- **Lección:** un README y un test desalineados pasan desapercibidos hasta probar desde cero.
+### M11 · Documentation and delivery
+- **What was done:** README in neutral Spanish, final ARCHITECTURE, OpenAPI and Retrospective. (This records the state at the time: the project is now documented in English.)
+- **Decision:** the README in neutral Spanish, against the initial recommendation (D192). The seeder was kept with 7 outages and the tests were aligned (D193).
+- **Verification:** two clean installs from a public clone. The second without prior images or containers.
+- **Fix:** in the `main` clone the suite was red, because the test expected 3 outages and the seeder creates 7. It was fixed in PR #45.
+- **Lesson:** a README and a test out of sync go unnoticed until tested from scratch.
 
-## Cadena de investigación nocturna
+## Overnight research chain
 
-Para investigar sin frenar el trabajo de día se usó una cadena nocturna:
+To research without slowing down daytime work, an overnight chain was used:
 
-- **Carril A:** subagentes de solo lectura que investigan en paralelo y devuelven informes.
-- **Carril B:** un único orquestador en serie, el único que escribe los entregables, en un sandbox.
-- **Cola con timebox:** cada tarea tiene ID, entregable con ruta exacta, dependencias y tiempo máximo.
-- **Nada entra al repo sin revisión.** Los informes son insumos, no documentos finales.
-- **Al despertar:** primero el resumen, después los informes parciales o fallidos, y luego se vuelca lo útil a los documentos canónicos.
+- **Lane A:** read-only subagents that research in parallel and return reports.
+- **Lane B:** a single orchestrator in series, the only one that writes the deliverables, in a sandbox.
+- **Time-boxed queue:** each task has an ID, a deliverable with an exact path, dependencies and a maximum time.
+- **Nothing enters the repo without review.** The reports are inputs, not final documents.
+- **On waking:** first the summary, then the partial or failed reports, and then the useful parts are moved into the canonical documents.
 
-Las noches registraron sus fallos (una tarea fallida y una parcial). Un fallo registrado vale más que un resultado sin contexto.
+The nights logged their failures (one failed task and one partial). A recorded failure is worth more than a result without context.
 
-## Reglas de control
+## Control rules
 
-1. **Permiso antes de delegar.** Ningún subagente se lanza, y ninguna operación git de escritura se hace, sin aprobación explícita.
-2. **No decidir en silencio.** Cada decisión se registra con sus alternativas, su motivo y su costo.
-3. **Verify con modelo y contexto distintos.** El revisor no es el modelo de apply y no conserva su conversación.
-4. **Prueba manual antes de entregar.** Un módulo no se cierra sin recorrerlo en el navegador.
-5. **Commits convencionales y atómicos.** Un commit por unidad de trabajo revisable, sin atribución a herramientas.
-6. **Cifras con fecha.** Cualquier número (tests, líneas, tiempos) se toma de una ejecución verificada, con su fecha.
+1. **Permission before delegating.** No subagent is launched, and no git write operation is performed, without explicit approval.
+2. **Do not decide silently.** Each decision is recorded with its alternatives, its reason and its cost.
+3. **Verify with a different model and context.** The reviewer is not the apply model and does not keep its conversation.
+4. **Manual testing before delivery.** A module is not closed without going through it in the browser.
+5. **Conventional and atomic commits.** One commit per reviewable unit of work, with no tool attribution.
+6. **Dated figures.** Any number (tests, lines, times) is taken from a verified run, with its date.
 
-## Estructura de la planificación
+## Planning structure
 
-La planificación vive fuera del repositorio y no se publica:
+The planning lives outside the repository and is not published:
 
 ```
 planificacion/
-├── DECISIONES.md        decisiones técnicas con alternativas y motivo
-├── MODULOS.md           mapa de módulos y su orden
-├── modulos/MXX/         por módulo: investigación, propuesta, spec, design, tasks, pendientes
-├── noche/               cadena nocturna: una carpeta por noche (cola, protocolo, informes)
-├── defensa/             preparación de la revisión: notas por módulo y tarjetas de estudio
-└── referencias/         investigaciones transversales (seguridad, optimización, estilo)
+├── DECISIONES.md        technical decisions with alternatives and rationale
+├── MODULOS.md           module map and their order
+├── modulos/MXX/         per module: research, proposal, spec, design, tasks, pending
+├── noche/               overnight chain: one folder per night (queue, protocol, reports)
+├── defensa/             review preparation: notes per module and study cards
+└── referencias/         cross-cutting research (security, optimization, style)
 ```
 
-Las decisiones relevantes están resumidas en el repositorio, en `ARCHITECTURE.md` (ADR).
+The relevant decisions are summarized in the repository, in `ARCHITECTURE.md` (ADR).

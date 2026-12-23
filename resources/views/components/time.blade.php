@@ -1,9 +1,9 @@
 @props(['value'])
 
 @php
-    // Carbon::make acepta Carbon, DateTimeInterface o string: el componente no
-    // rompe si llega un valor crudo de la base de datos.
-    // closed_at es nullable: con null no hay fecha que mostrar ni formatear.
+    // Carbon::make accepts Carbon, DateTimeInterface or string: the component does not
+    // break if a raw database value arrives.
+    // closed_at is nullable: with null there is no date to show or format.
     $utc = $value === null ? null : \Illuminate\Support\Carbon::make($value)->utc();
 @endphp
 

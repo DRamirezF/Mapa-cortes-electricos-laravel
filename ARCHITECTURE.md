@@ -1,42 +1,42 @@
 # ARCHITECTURE.md
 
-> Documento vivo. Se arranca en M00 como borrador y se completa a medida que avanza cada módulo.
-> Estado: **final** (23 dic 2026): diagramas, modelo de datos, superficie HTTP, ADR, seguridad y escalabilidad revisados contra el código entregado.
+> Living document. It starts in M00 as a draft and is completed as each module progresses.
+> Status: **final** (Dec 23, 2026): diagrams, data model, HTTP surface, ADRs, security and scalability reviewed against the delivered code.
 
-## 1. Visión general
+## 1. Overview
 
-Una única aplicación Laravel (monolito) que sirve el mapa público de cortes eléctricos, el reporte y la gestión de cortes por parte de usuarios registrados, y un endpoint JSON de solo lectura para el mapa público. Blade + Livewire + Alpine.js en el frontend, Vite para los recursos, todo contenedorizado con Docker Compose.
+A single Laravel application (monolith) that serves the public power outage map, the report and outage management by registered users, and a read-only JSON endpoint for the public map. Blade + Livewire + Alpine.js on the frontend, Vite for assets, everything containerized with Docker Compose.
 
-| Capa | Elección |
+| Layer | Choice |
 |---|---|
 | PHP / Laravel | PHP 8.3+ · Laravel 13 |
 | UI | Blade + Livewire 4 + Alpine.js, Tailwind CSS v4 |
-| Base de datos | PostgreSQL 17 + PostGIS 3 |
-| Caché / sesiones / colas | Redis |
-| Mapa | Leaflet + teselas OpenStreetMap (sin clave) |
-| Servidor web | Nginx + PHP-FPM |
-| Tests | PHPUnit 12 contra PostgreSQL real |
+| Database | PostgreSQL 17 + PostGIS 3 |
+| Cache / sessions / queues | Redis |
+| Map | Leaflet + OpenStreetMap tiles (no key) |
+| Web server | Nginx + PHP-FPM |
+| Tests | PHPUnit 12 against real PostgreSQL |
 
-## 2. Diagrama del sistema
+## 2. System diagram
 
-Servicios de `docker-compose.yml` y cómo se comunican:
+`docker-compose.yml` services and how they communicate:
 
 ```mermaid
 flowchart LR
-    U["Usuario / Invitado<br/>(navegador)"]
+    U["User / Guest<br/>(browser)"]
 
     subgraph DC["Docker Compose"]
-        N["nginx<br/>:80 · assets de public/"]
+        N["nginx<br/>:80 · assets from public/"]
         A["app<br/>PHP-FPM"]
         W["worker<br/>queue:work redis"]
         S["scheduler<br/>schedule:work"]
         P[("PostgreSQL 17<br/>+ PostGIS")]
-        R[("Redis<br/>sesiones · caché · colas")]
+        R[("Redis<br/>sessions · cache · queues")]
     end
 
     U -->|"HTTP"| N
     N -->|"FastCGI"| A
-    N -->|"HTML, CSS, JS, íconos"| U
+    N -->|"HTML, CSS, JS, icons"| U
     A --> P
     A --> R
     W --> P
@@ -45,51 +45,51 @@ flowchart LR
     S --> R
 ```
 
-- `app`, `worker` y `scheduler` usan **la misma imagen** con distinto `command`.
-- `nginx` es otra imagen: sirve `public/` copiado desde la etapa de compilación (sin volúmenes que conserven assets viejos).
-- `app` no habla con la base hasta que su `healthcheck` está verde (`depends_on: condition: service_healthy`).
-- Postgres y Redis persisten en volúmenes con nombre.
-- El volumen `app-key` comparte la `APP_KEY` entre `app`, `worker` y `scheduler` cuando el entorno no la define.
+- `app`, `worker` and `scheduler` use **the same image** with a different `command`.
+- `nginx` is a separate image: it serves `public/` copied from the build stage (no volumes that keep stale assets).
+- `app` does not talk to the database until its `healthcheck` is green (`depends_on: condition: service_healthy`).
+- Postgres and Redis persist in named volumes.
+- The `app-key` volume shares the `APP_KEY` between `app`, `worker` and `scheduler` when the environment does not define it.
 
-## 3. Capas y flujo de una solicitud
+## 3. Layers and request flow
 
 ```mermaid
 flowchart TD
-    REQ["Solicitud HTTP"] --> RT["routes/web.php · routes/api.php"]
+    REQ["HTTP request"] --> RT["routes/web.php · routes/api.php"]
     RT --> MW["Middleware<br/>auth · guest · throttle · CSRF"]
-    MW --> LW["Componente Livewire<br/>(pantalla completa)"]
-    MW --> CT["Controlador / endpoint JSON"]
+    MW --> LW["Livewire component<br/>(full page)"]
+    MW --> CT["Controller / JSON endpoint"]
 
-    LW --> FO["Form Object<br/>+ reglas compartidas"]
+    LW --> FO["Form Object<br/>+ shared rules"]
     FO --> ACT["Action / Service<br/>CreateOutage · UpdateOutage · CloseOutage · ExpireOutage"]
     CT --> ACT
 
     ACT --> POL["Policy"]
-    ACT --> MOD["Modelo Eloquent<br/>(scopes, casts, enums)"]
-    ACT --> LIM["Límites de abuso<br/>(RateLimiter + máx. activos)"]
+    ACT --> MOD["Eloquent model<br/>(scopes, casts, enums)"]
+    ACT --> LIM["Abuse limits<br/>(RateLimiter + max. active)"]
     MOD --> DB[("PostgreSQL + PostGIS")]
 
-    SCH["Scheduler (cada minuto)"] --> JOB["Job de expiración"]
+    SCH["Scheduler (every minute)"] --> JOB["Expiration job"]
     JOB --> ACT
 
-    CT --> RES["API Resource<br/>(lista blanca de campos)"]
-    RES --> MAP["Adaptador del mapa<br/>(fetch + Leaflet)"]
+    CT --> RES["API Resource<br/>(field allowlist)"]
+    RES --> MAP["Map adapter<br/>(fetch + Leaflet)"]
     LW --> VIEW["Blade + Alpine"]
     VIEW --> MAP
 ```
 
-Reglas de capas:
+Layer rules:
 
-- **Nada de lógica de negocio ni consultas en Blade.** Las vistas reciben datos ya preparados.
-- Los componentes Livewire y los controladores son finos: validan, autorizan y delegan en una Action.
-- Las Actions son el único lugar donde se crea, edita, cierra o expira un corte. Las usan Livewire, los jobs y los comandos.
-- Los límites de abuso viven dentro de la Action, no en el middleware de la ruta (las acciones de Livewire no pasan por la ruta).
+- **No business logic or queries in Blade.** Views receive data already prepared.
+- Livewire components and controllers are thin: they validate, authorize and delegate to an Action.
+- Actions are the only place where an outage is created, edited, closed or expired. Livewire, jobs and commands use them.
+- Abuse limits live inside the Action, not in route middleware (Livewire actions do not go through the route).
 
-## 4. Modelo de datos
+## 4. Data model
 
 ```mermaid
 erDiagram
-    USERS ||--o{ OUTAGES : "reporta"
+    USERS ||--o{ OUTAGES : "reports"
 
     USERS {
         bigint id PK
@@ -110,101 +110,101 @@ erDiagram
         enum duration_type "fixed | until_closed"
         enum status "active | expired | closed"
         varchar description "nullable, max 500"
-        timestamp expires_at "siempre definido, UTC"
+        timestamp expires_at "always set, UTC"
         timestamp closed_at "nullable"
         timestamp created_at
         timestamp updated_at
     }
 ```
 
-Notas de modelado:
+Modeling notes:
 
-- `outages.id` es **ULID** (no se puede enumerar `/1, /2, /3` y no revela volumen).
-- `location` es `geography(Point, 4326)`: distancias en metros reales sobre la esfera.
-- `radius_m` en metros (la UI trabaja en km y convierte en un único lugar).
-- `status` y `duration_type` son enums de PHP respaldados por `CHECK`/varchar.
-- `expires_at` **nunca** es nulo: duración fija = creación + N horas; «Hasta que lo cierre» = creación + 72 horas.
-- `created_at` es la hora de inicio del corte (no se agrega una columna `starts_at`).
-- Fechas en UTC en la base de datos y en la aplicación; el navegador las muestra en la zona del usuario.
+- `outages.id` is a **ULID** (it cannot be enumerated as `/1, /2, /3` and does not reveal volume).
+- `location` is `geography(Point, 4326)`: distances in real meters on the sphere.
+- `radius_m` in meters (the UI works in km and converts in a single place).
+- `status` and `duration_type` are PHP enums backed by `CHECK`/varchar.
+- `expires_at` is **never** null: fixed duration = creation + N hours; "Until I close it" = creation + 72 hours.
+- `created_at` is the outage start time (no `starts_at` column is added).
+- Dates in UTC in the database and in the application; the browser displays them in the user's time zone.
 
-Índices de `outages`:
+Indexes of `outages`:
 
-| Índice | Tipo | Para qué |
+| Index | Type | Purpose |
 |---|---|---|
-| `id` | PK (ULID) | Rutas y JSON |
-| `user_id` | FK (sin índice suelto: lo cubren los compuestos) | Integridad referencial |
-| `location` | **GiST** (`outages_location_gist`) | Filtro por área visible y proximidad (`ST_DWithin`) |
-| `(status, expires_at)` | B-tree compuesto | Scope `active()` del mapa público y la expiración |
-| `(user_id, status)` | B-tree compuesto | Conteo de activos por usuario |
-| `(user_id, created_at)` | B-tree compuesto | «Mis reportes» paginado |
+| `id` | PK (ULID) | Routes and JSON |
+| `user_id` | FK (no standalone index: covered by composites) | Referential integrity |
+| `location` | **GiST** (`outages_location_gist`) | Filter by visible area and proximity (`ST_DWithin`) |
+| `(status, expires_at)` | Composite B-tree | `active()` scope of the public map and expiration |
+| `(user_id, status)` | Composite B-tree | Active count per user |
+| `(user_id, created_at)` | Composite B-tree | Paginated "My reports" |
 
-Tablas de infraestructura: `failed_jobs`. Las sesiones, la caché y las colas viven en Redis (no hay tablas `sessions`, `cache` ni `jobs`).
+Infrastructure tables: `failed_jobs`. Sessions, cache and queues live in Redis (there are no `sessions`, `cache` or `jobs` tables).
 
-## 5. Superficie HTTP
+## 5. HTTP surface
 
-Páginas y endpoints:
+Pages and endpoints:
 
-| Método | Ruta | Nombre | Auth | Qué hace | Respuesta principal |
+| Method | Route | Name | Auth | Purpose | Main response |
 |---|---|---|---|---|---|
-| GET | `/` | `home` | pública | Portada: hero, «cómo funciona» y mapa público (M10) | `200` HTML |
-| GET | `/mapa` | `outages.map` | pública | Mapa público completo con detalle | `200` HTML |
-| GET | `/login` | `login` | `guest` | Formulario de inicio de sesión | `200` HTML · `302` si ya está logueado |
-| POST | `/login` | `login.store` | `guest` + throttle | Fortify | `302` → home · `302` → login con error · `429` límite |
-| GET | `/register` | `register` | `guest` | Formulario de registro | `200` HTML · `302` si ya está logueado |
-| POST | `/register` | `register.store` | `guest` + throttle | Fortify | `302` → home · `302` → register con errores · `429` límite |
-| POST | `/logout` | `logout` | `auth` | Cierre de sesión | `302` → home |
-| GET | `/reports` | `reports.index` | `auth` | «Mis reportes» (paginado) | `200` HTML · `302` → login |
-| GET | `/reports/create` | `reports.create` | `auth` | Crear corte | `200` HTML · `302` → login |
-| GET | `/reports/{outage}/edit` | `reports.edit` | `auth` + Policy | Editar corte propio | `200` HTML · `403` ajeno · `404` inexistente |
-| GET | `/api/v1/outages?bbox=…` | `api.v1.outages.index` | pública + throttle por IP | Cortes activos del área visible | `200` JSON `{data: […]}` · `422` bbox inválido · `429` límite |
+| GET | `/` | `home` | public | Landing page: hero, "how it works" and public map (M10) | `200` HTML |
+| GET | `/mapa` | `outages.map` | public | Full public map with details | `200` HTML |
+| GET | `/login` | `login` | `guest` | Log in form | `200` HTML · `302` if already logged in |
+| POST | `/login` | `login.store` | `guest` + throttle | Fortify | `302` → home · `302` → login with error · `429` limit |
+| GET | `/register` | `register` | `guest` | Registration form | `200` HTML · `302` if already logged in |
+| POST | `/register` | `register.store` | `guest` + throttle | Fortify | `302` → home · `302` → register with errors · `429` limit |
+| POST | `/logout` | `logout` | `auth` | Log out | `302` → home |
+| GET | `/reports` | `reports.index` | `auth` | "My reports" (paginated) | `200` HTML · `302` → login |
+| GET | `/reports/create` | `reports.create` | `auth` | Create outage | `200` HTML · `302` → login |
+| GET | `/reports/{outage}/edit` | `reports.edit` | `auth` + Policy | Edit own outage | `200` HTML · `403` not owner · `404` not found |
+| GET | `/api/v1/outages?bbox=…` | `api.v1.outages.index` | public + throttle per IP | Active outages in the visible area | `200` JSON `{data: […]}` · `422` invalid bbox · `429` limit |
 
-Formato de error JSON uniforme para cualquier endpoint: `{"message": "…", "errors": {"campo": ["…"]}}` (sin trazas ni datos internos).
+Uniform JSON error format for any endpoint: `{"message": "…", "errors": {"field": ["…"]}}` (no stack traces or internal data).
 
-Acciones Livewire que modifican datos (no son rutas, pero sí puntos de entrada):
+Livewire actions that modify data (not routes, but still entry points):
 
-| Componente | Acción | Autorización | Límites | Respuesta principal |
+| Component | Action | Authorization | Limits | Main response |
 |---|---|---|---|---|
-| Crear corte | `save()` | `auth` + Policy `create` | Rate limit por hora + máximo de activos, dentro de la Action | Re-render con errores en línea o redirección a «Mis reportes»; el exceso muestra el mensaje del límite |
-| Mis reportes / editar | `update()` | Policy `update` **dentro de la acción** + `#[Locked]` en el ID | El corte debe seguir activo | Re-render con el nuevo vencimiento o errores de validación |
-| Mis reportes | `close()` | Policy `close` dentro de la acción | El corte debe seguir activo | Re-render con estado `closed` («La electricidad ha vuelto») |
+| Create outage | `save()` | `auth` + Policy `create` | Hourly rate limit + max active, inside the Action | Re-render with inline errors or redirect to "My reports"; excess shows the limit message |
+| My reports / edit | `update()` | Policy `update` **inside the action** + `#[Locked]` on the ID | The outage must still be active | Re-render with the new expiry or validation errors |
+| My reports | `close()` | Policy `close` inside the action | The outage must still be active | Re-render with `closed` status ("Power is back") |
 
-El endpoint JSON devuelve solo: `id` público, `lat`, `lng`, `radius_m`, `started_at`, `expires_at`, `duration_type`, `description`. Nunca `user_id`, nombre ni correo.
+The JSON endpoint returns only: public `id`, `lat`, `lng`, `radius_m`, `started_at`, `expires_at`, `duration_type`, `description`. Never `user_id`, name or email.
 
-Contrato del endpoint JSON: [`docs/openapi.yaml`](docs/openapi.yaml) (OpenAPI 3.1: parámetros y límites del `bbox`, esquema de respuesta, códigos `200`/`422`/`429`/`500` y cabeceras).
+JSON endpoint contract: [`docs/openapi.yaml`](docs/openapi.yaml) (OpenAPI 3.1: `bbox` parameters and limits, response schema, `200`/`422`/`429`/`500` codes and headers).
 
-## 6. Registros de Decisiones de Arquitectura (ADR)
+## 6. Architecture Decision Records (ADR)
 
-### ADR 01 — Autenticación: Fortify headless + vistas propias
+### ADR 01 — Authentication: headless Fortify + own views
 
-**Contexto.** El enunciado (L62) permite starter kit oficial o Fortify y pide justificarlo. La aplicación necesita registro, inicio y cierre de sesión con guard por sesión; el alcance de M02 es solo eso (L107).
+**Context.** The brief (L62) allows the official starter kit or Fortify and asks for a justification. The application needs registration, login and logout with a session guard; the scope of M02 is only that (L107).
 
-**Decisión.** Laravel Fortify en modo headless, fijado en `~1.36.0`, con rutas propias declaradas en `routes/web.php` y pantallas Blade propias. Sin starter kit.
+**Decision.** Laravel Fortify in headless mode, pinned to `~1.36.0`, with our own routes declared in `routes/web.php` and our own Blade screens. No starter kit.
 
-**Por qué Fortify y no el starter kit.** El starter kit de Livewire ya usa Fortify por debajo, pero suma Flux UI, 2FA, ajustes de perfil y teams: pantallas y dependencias que no se piden, que habría que explicar línea por línea y re-estilizar a los tokens del enunciado. Con Fortify solo, el backend de seguridad es el probado y la UI es la mínima que cumple las pautas visuales.
+**Why Fortify and not the starter kit.** The Livewire starter kit already uses Fortify underneath, but adds Flux UI, 2FA, profile settings and teams: screens and dependencies nobody asked for, which we would have to explain line by line and restyle to the brief's tokens. With Fortify alone, the security backend is the proven one and the UI is the minimum that meets the visual guidelines.
 
-**Por qué `~1.36.0` (D59).** 1.36.2 es la última versión sin passkeys y declara soporte de Laravel 13. Con la versión abierta, `composer require` instala 22 paquetes; con el pin, 5. Passkeys traen dependencias y código que no se usan y que no se podrían defender en el tiempo de la prueba. El `~` acepta parches de 1.36 pero no salta a 1.37, que introduce `laravel/passkeys`. Si aparece un aviso de seguridad, se revisa el pin.
+**Why `~1.36.0` (D59).** 1.36.2 is the last version without passkeys and declares Laravel 13 support. With an open version, `composer require` installs 22 packages; with the pin, 5. Passkeys bring dependencies and code we don't use and could not defend within the test's time frame. The `~` accepts 1.36 patches but does not jump to 1.37, which introduces `laravel/passkeys`. If a security advisory appears, the pin is reviewed.
 
-**Rutas y vistas.** Cinco rutas con nombre: `GET/POST /login` (`login`, `login.store`), `GET/POST /register` (`register`, `register.store`) y `POST /logout` (`logout`); la home es `home`. Las cuatro de invitado llevan `guest`; `logout`, `auth`. `Fortify::ignoreRoutes()` en `FortifyServiceProvider::register()` evita las rutas del paquete, y `loginView()`/`registerView()` apuntan a las vistas Blade. Son POST nativos con recarga completa: no hay estado de confianza en el cliente ni `hidden` salvo el token CSRF.
+**Routes and views.** Five named routes: `GET/POST /login` (`login`, `login.store`), `GET/POST /register` (`register`, `register.store`) and `POST /logout` (`logout`); the home is `home`. The four guest ones carry `guest`; `logout`, `auth`. `Fortify::ignoreRoutes()` in `FortifyServiceProvider::register()` skips the package routes, and `loginView()`/`registerView()` point to the Blade views. They are native POSTs with full page reload: no client-side trusted state and no `hidden` fields except the CSRF token.
 
-**Validación (D53).** Las reglas del registro viven en la Action `CreateNewUser`, no en otra capa: se usan también fuera de HTTP (L173 permite objetos o reglas de validación propias) y no se duplican (D11). El login usa el pipeline de Fortify, que solo exige email y contraseña y devuelve el mismo error para email inexistente y contraseña incorrecta (REQ-08, S12). El email se guarda y se compara en minúsculas (`lowercase_usernames`, D56), y se rechazan valores no textuales, bytes nulos y UTF-8 inválido antes de tocar la base (D70, D71).
+**Validation (D53).** The registration rules live in the `CreateNewUser` Action, not in another layer: they are also used outside HTTP (L173 allows objects or custom validation rules) and are not duplicated (D11). Login uses the Fortify pipeline, which only requires email and password and returns the same error for a non-existent email and an incorrect password (REQ-08, S12). The email is stored and compared in lowercase (`lowercase_usernames`, D56), and non-text values, null bytes and invalid UTF-8 are rejected before touching the database (D70, D71).
 
-**Sesiones y cookies (L180).** Guard `web` por sesión, con sesiones en Redis (`SESSION_DRIVER=redis`; `array` en tests). `config/session.php` no se modifica: `HttpOnly` y `SameSite=Lax` son sus valores por defecto, y `Secure` sale de `SESSION_SECURE_COOKIE` (activo solo detrás de HTTPS, porque en HTTP local la cookie no viajaría). Fortify regenera la sesión al autenticar (login y registro) y el logout la invalida y regenera el token CSRF.
+**Sessions and cookies (L180).** `web` guard with sessions, sessions stored in Redis (`SESSION_DRIVER=redis`; `array` in tests). `config/session.php` is not modified: `HttpOnly` and `SameSite=Lax` are its default values, and `Secure` comes from `SESSION_SECURE_COOKIE` (active only behind HTTPS, because over local HTTP the cookie would not be sent). Fortify regenerates the session on authentication (login and registration), and logout invalidates it and regenerates the CSRF token.
 
-**Proxies de confianza (D60).** `config/trustedproxy.php` lee `TRUSTED_PROXIES`, vacío por defecto. Nginx habla FastCGI y reenvía el `X-Forwarded-For` del cliente: si se confiara en cualquier cabecera, un cliente podría falsear su IP y saltarse el límite. Se configura solo detrás de un proxy propio; no se toca Nginx.
+**Trusted proxies (D60).** `config/trustedproxy.php` reads `TRUSTED_PROXIES`, empty by default. Nginx speaks FastCGI and forwards the client's `X-Forwarded-For`: if any header were trusted, a client could fake its IP and bypass the limit. It is configured only behind a proxy of our own; Nginx is not touched.
 
-**Límites de solicitudes (L162, D61).** Los POST de login y registro tienen 5 por minuto por IP: `RateLimiter::for('login'|'register')` en el provider y `throttle:` en cada ruta. La clave es solo la IP, así que cambiar el email no esquiva el límite y los usuarios tras el mismo NAT comparten cupo. Fortify no limita el registro por defecto, por eso se añade por ruta.
+**Request limits (L162, D61).** The login and registration POSTs have 5 per minute per IP: `RateLimiter::for('login'|'register')` in the provider and `throttle:` on each route. The key is only the IP, so changing the email does not bypass the limit, and users behind the same NAT share the quota. Fortify does not limit registration by default, which is why it is added per route.
 
-**Sin «recordarme» (D42).** La pantalla no ofrece la casilla y no se añade cookie de recordado.
+**No "remember me" (D42).** The screen does not offer the checkbox and no remember cookie is added.
 
-**Doble envío (D63, enmendada por D90 y D92).** Al enviar un formulario POST, `app.js` desactiva el botón y muestra «Enviando…»; si la navegación no ocurre, lo restaura a los 15 s, y `pageshow` lo recupera desde el bfcache. Es una mejora progresiva: sin JS el formulario funciona igual. Además, el registro tiene `unique` sobre el email y ambos POST tienen límite de 5/min, así que un doble envío no duplica cuentas ni escapa al límite: el segundo recibe error de validación o 429. Riesgo residual (R7): dos registros casi simultáneos desde pestañas distintas podrían pasar ambos la comprobación `unique` y el segundo chocar con el índice de la base; eso da un error, nunca una cuenta duplicada.
+**Double submit (D63, amended by D90 and D92).** When a POST form is submitted, `app.js` disables the button and shows "Sending…"; if navigation does not happen, it is restored after 15 s, and `pageshow` recovers it from the bfcache. It is progressive enhancement: without JS the form works the same. In addition, registration has `unique` on the email and both POSTs have a 5/min limit, so a double submit does not duplicate accounts or escape the limit: the second one gets a validation error or 429. Residual risk (R7): two nearly simultaneous registrations from different tabs could both pass the `unique` check and the second would collide with the database index; that gives an error, never a duplicate account.
 
-**Consecuencias.** Hay que escribir las pantallas y mantener el límite de las dos rutas; el pin de Fortify se revisa ante avisos de seguridad; sin proxies configurados, el límite es global detrás de un balanceador.
+**Consequences.** The screens must be written and the limit on both routes maintained; the Fortify pin is reviewed on security advisories; without configured proxies, the limit is global behind a load balancer.
 
-### ADR 02 — Base de datos y consultas geográficas
+### ADR 02 — Database and geographic queries
 
-**Contexto.** Se necesitan círculos (centro + radio) que intersecten un área visible.
-**Decisión.** PostgreSQL 17 + PostGIS, columna `geography(Point, 4326)` e índice GiST.
-**Consulta del mapa público.**
+**Context.** We need circles (center + radius) that intersect a visible area.
+**Decision.** PostgreSQL 17 + PostGIS, `geography(Point, 4326)` column and GiST index.
+**Public map query.**
 ```sql
 SELECT id, description, radius_m, duration_type, expires_at, created_at,
        ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
@@ -214,121 +214,121 @@ WHERE status = 'active'
   AND ST_DWithin(location, ST_MakeEnvelope(:minLng, :minLat, :maxLng, :maxLat, 4326)::geography, :maxRadiusM)
   AND ST_DWithin(location, ST_MakeEnvelope(:minLng, :minLat, :maxLng, :maxLat, 4326)::geography, radius_m);
 ```
-**Por qué el doble filtro.** La primera `ST_DWithin` usa el radio máximo (25 km, desde configuración) y el índice GiST descarta rápido todo lo que está lejos de la pantalla. La segunda es el filtro exacto por el radio real de cada corte. Así un corte de 20 km cuyo centro está fuera de la pantalla pero cuyo círculo sí se ve **no desaparece**.
-**Alternativas descartadas.** Filtro por min/max de lat/lng precalculados (impreciso con radios grandes y más columnas que mantener); guardar el polígono con `ST_Buffer` y usar `ST_Intersects` (hay que recalcular el polígono al editar el radio). Si un día no hubiera PostGIS, la alternativa es la de columnas min/max con índice B-tree compuesto.
-**Consecuencias.** SQL espacial crudo en pocas consultas, cubierto con tests. Orden lat/lng y unidades km/m se convierten en un solo lugar por lado (adaptador JS y backend), cubiertos con tests.
+**Why the double filter.** The first `ST_DWithin` uses the maximum radius (25 km, from configuration) and the GiST index quickly discards everything far from the screen. The second is the exact filter by each outage's real radius. This way an outage of 20 km whose center is outside the screen but whose circle is visible **does not disappear**.
+**Discarded alternatives.** Filtering by precomputed min/max lat/lng (imprecise with large radii and more columns to maintain); storing the polygon with `ST_Buffer` and using `ST_Intersects` (the polygon must be recalculated when the radius is edited). If PostGIS were ever unavailable, the alternative is min/max columns with a composite B-tree index.
+**Consequences.** Raw spatial SQL in a few queries, covered by tests. lat/lng order and km/m units are converted in a single place per side (JS adapter and backend), covered by tests.
 
-### ADR 03 — Expiración de reportes
+### ADR 03 — Report expiration
 
-**Contexto.** Los cortes de duración fija caducan solos; «Hasta que lo cierre» tiene un tope de seguridad de 72 h. El scheduler puede atrasarse.
-**Decisión.** `expires_at` siempre definido + filtro en lectura + scheduler de respaldo:
-1. `expires_at` se calcula al crear/editar: fija = creación + N h; «hasta que lo cierre» = creación + 72 h como máximo.
-2. «Activo» se define **en la consulta**: `status = 'active' AND expires_at > now()` (scope `active()`).
-3. Cada minuto, el scheduler encola un job que llama a la Action `ExpireOutage`, que persiste `status = 'expired'` solo para historial y estadísticas.
+**Context.** Fixed-duration outages expire on their own; "Until I close it" has a 72 h safety cap. The scheduler can fall behind.
+**Decision.** `expires_at` always set + filter on read + backup scheduler:
+1. `expires_at` is computed on create/edit: fixed = creation + N h; "until closed" = creation + 72 h at most.
+2. "Active" is defined **in the query**: `status = 'active' AND expires_at > now()` (`active()` scope).
+3. Every minute, the scheduler queues a job that calls the `ExpireOutage` Action, which persists `status = 'expired'` only for history and statistics.
 
-**Por qué.** Si el scheduler se cae dos horas, un corte vencido **nunca** se muestra como activo porque la lectura ya lo excluye. Cuando el scheduler vuelve, pone al día el estado guardado.
-**Alternativas descartadas.** Solo scheduler que marca `expired` (si se atrasa, aparecen vencidos como activos); job retrasado por reporte con `delay` (al editar la duración hay que cancelar y re-encolar, frágil).
+**Why.** If the scheduler goes down for two hours, an expired outage is **never** shown as active because the read already excludes it. When the scheduler comes back, it brings the stored status up to date.
+**Discarded alternatives.** Scheduler-only that marks `expired` (if it falls behind, expired outages appear as active); a per-report delayed job with `delay` (editing the duration requires cancelling and re-queuing, which is fragile).
 
-**Implementación (M05).**
+**Implementation (M05).**
 
-- **La lectura manda, el job persiste.** `active()` filtra `expires_at > now()` y `due()` es su complemento exacto sobre las filas `status = 'active'`: `expires_at <= now()`. El borde es a propósito asimétrico: en el instante exacto `expires_at == now()` el corte ya no se lee activo y sí vencido (`>` en `active()`, `<=` en `due()`), así que ninguna fila queda fuera de los dos scopes.
-- **El scheduler es respaldo, no la garantía.** `ExpireOutages` se registra cada minuto (`* * * * *`) con solapamiento acotado (`withoutOverlapping(10)`) y una sola instancia entre servidores (`onOneServer()`); el job es único con TTL acotado (`#[UniqueFor(300)]`). Los locks son higiene de infraestructura: aunque fallen, el `UPDATE` es idempotente y la lectura ya excluía el corte.
-- **`updated_at` registra la transición.** El `UPDATE` masivo pone `status = 'expired'` y Eloquent agrega `updated_at = now()` solo a las filas que matchearon; `expires_at`, `created_at` y `closed_at` no se tocan. La segunda corrida no matchea nada: no cambia ningún `updated_at` ni ningún estado.
-- **La etiqueta sale del estado efectivo.** `isActive()` / `effectiveStatus()` presentan como `Expired` un corte vencido aunque el job todavía no haya corrido; nunca se muestra «activo» leyendo `status` solo.
+- **The read rules, the job persists.** `active()` filters `expires_at > now()` and `due()` is its exact complement over the `status = 'active'` rows: `expires_at <= now()`. The boundary is deliberately asymmetric: at the exact instant `expires_at == now()` the outage is no longer read as active and is read as expired (`>` in `active()`, `<=` in `due()`), so no row falls outside both scopes.
+- **The scheduler is a backup, not the guarantee.** `ExpireOutages` is registered every minute (`* * * * *`) with bounded overlap (`withoutOverlapping(10)`) and a single instance across servers (`onOneServer()`); the job is unique with a bounded TTL (`#[UniqueFor(300)]`). Locks are infrastructure hygiene: even if they fail, the `UPDATE` is idempotent and the read already excluded the outage.
+- **`updated_at` records the transition.** The bulk `UPDATE` sets `status = 'expired'` and Eloquent adds `updated_at = now()` only to the rows that matched; `expires_at`, `created_at` and `closed_at` are not touched. A second run matches nothing: it changes no `updated_at` and no status.
+- **The label comes from the effective status.** `isActive()` / `effectiveStatus()` present an expired outage as `Expired` even if the job has not run yet; "active" is never shown by reading `status` alone.
 
 
-### ADR 04 — Reportes duplicados
+### ADR 04 — Duplicate reports
 
-**Decisión.** Se permite la superposición y se avisa al usuario: al elegir el punto, si hay cortes activos que lo cubren, se muestra «Ya hay N cortes reportados en esta zona». La superposición translúcida comunica intensidad (más reportes = rojo más intenso).
-**Por qué.** Fusionar rompe la propiedad del reporte (¿de quién es? ¿qué duración gana? ¿quién lo cierra?) y bloquear frustra reportes legítimos (un corte puede ser más grande que el previo). Agrupar es presentación (clustering), no datos.
-**Compromisos.** Siguen existiendo superposiciones; el aviso no muestra datos del autor. Queda abierta la puerta a la confirmación de la comunidad (extra B2).
+**Decision.** Overlap is allowed and the user is warned: when picking the point, if there are active outages covering it, "There are already N outages reported in this area" is shown. Translucent overlap conveys intensity (more reports = more intense red).
+**Why.** Merging breaks report ownership (whose is it? which duration wins? who closes it?) and blocking frustrates legitimate reports (an outage may be larger than the previous one). Grouping is presentation (clustering), not data.
+**Trade-offs.** Overlaps still exist; the warning does not show the author's data. The door stays open for community confirmation (extra B2).
 
-### ADR 05 — Proveedor de mapas y clave
+### ADR 05 — Map provider and key
 
-**Decisión.** Leaflet + teselas de OpenStreetMap, sin clave obligatoria, encapsulado en `<x-map>` y un adaptador JS propio.
-**Por qué.** No requiere facturación (los evaluadores no deben pagar) y `L.circle` trabaja en metros de forma nativa. El adaptador permite cambiar a un proveedor de teselas con clave (MapTiler, Stadia) sin tocar las pantallas.
-**Clave (si se usa un proveedor con clave).** Se inyecta en **runtime** desde `config()` como `data-*` en el componente Blade, no como `VITE_*`. Ventaja: una sola imagen Docker sirve para todos los entornos y rotar la clave no exige reconstruir. Desventaja: hay que pasarla por el layout en cada render.
-**Restricción en producción.** La clave de navegador es pública igual: se restringe por HTTP referrer/dominio, se limita a las APIs usadas y se configuran cuotas y alertas.
-**Política de teselas.** `tile.openstreetmap.org` no es para producción con mucho tráfico; en producción se cambia a un proveedor de teselas pago desde el adaptador. Se mantiene la atribución visible a OpenStreetMap.
-**Encapsulamiento.** Ninguna vista ni componente Livewire usa el SDK de Leaflet directamente: solo el adaptador.
+**Decision.** Leaflet + OpenStreetMap tiles, no mandatory key, encapsulated in `<x-map>` and our own JS adapter.
+**Why.** It requires no billing (evaluators should not pay) and `L.circle` works in meters natively. The adapter allows switching to a keyed tile provider (MapTiler, Stadia) without touching the screens.
+**Key (if a keyed provider is used).** It is injected at **runtime** from `config()` as `data-*` on the Blade component, not as `VITE_*`. Advantage: a single Docker image serves all environments and rotating the key does not require a rebuild. Disadvantage: it must be passed through the layout on every render.
+**Production restriction.** The browser key is public anyway: it is restricted by HTTP referrer/domain, limited to the APIs used, and quotas and alerts are configured.
+**Tile policy.** `tile.openstreetmap.org` is not for production with high traffic; in production, switch to a paid tile provider from the adapter. The visible attribution to OpenStreetMap is kept.
+**Encapsulation.** No view or Livewire component uses the Leaflet SDK directly: only the adapter.
 
-### ADR 06 — Frontend: componentes Livewire, estado y adaptador del mapa
+### ADR 06 — Frontend: Livewire components, state and map adapter
 
-**Decisión.** Componentes Livewire basados en clases + Form Objects; layouts y componentes Blade reutilizables; el estado efímero vive en el cliente (adaptador del mapa; Alpine en el formulario).
-**Dónde vive el estado.**
-- **Livewire:** el formulario y la persistencia (campos validados, envío a la Action).
-- **Adaptador del mapa (sin `Alpine.data`, D82):** el estado efímero del mapa (posición del marcador, radio de vista previa) vive en la instancia JS del adaptador. La vista previa del radio se actualiza en el cliente, sin ida y vuelta al servidor.
-- **Alpine:** el estado efímero del formulario (M09).
-- **Al guardar:** el formulario sincroniza con el Form Object de Livewire (`$wire`), que valida y persiste.
-**Estabilidad ante re-render.** El contenedor del mapa usa `wire:ignore`; el adaptador se inicializa de forma idempotente y expone `destroy()`. La comunicación adaptador↔Livewire es explícita: eventos del adaptador (`map:point-selected`, `map:radius-changed`) y propiedades enlazadas, documentadas en el propio componente.
-**Por qué no `wire:model.live` en el radio.** Cada movimiento del slider haría una petición y rompería el requisito de vista previa inmediata sin servidor.
+**Decision.** Class-based Livewire components + Form Objects; reusable Blade layouts and components; ephemeral state lives on the client (map adapter; Alpine in the form).
+**Where state lives.**
+- **Livewire:** the form and persistence (validated fields, submission to the Action).
+- **Map adapter (without `Alpine.data`, D82):** the map's ephemeral state (marker position, preview radius) lives in the adapter's JS instance. The radius preview is updated on the client, without a round trip to the server.
+- **Alpine:** the form's ephemeral state (M09).
+- **On save:** the form syncs with the Livewire Form Object (`$wire`), which validates and persists.
+**Stability across re-renders.** The map container uses `wire:ignore`; the adapter initializes idempotently and exposes `destroy()`. Adapter↔Livewire communication is explicit: adapter events (`map:point-selected`, `map:radius-changed`) and bound properties, documented in the component itself.
+**Why not `wire:model.live` on the radius.** Every slider movement would make a request and would break the requirement of an immediate server-free preview.
 
-### ADR 07 — Cómo obtiene los datos el mapa público
+### ADR 07 — How the public map gets its data
 
-**Decisión.** Endpoint JSON de solo lectura `GET /api/v1/outages?bbox=…`, consumido por el adaptador con `fetch`.
-**Por qué no una acción de Livewire.** Cada poll de Livewire hidrata y deshidrata todo el estado del componente (caro), los datos pasan por el snapshot del componente (riesgo de PII) y es difícil de cachear. El endpoint es stateless, cacheable y documentable con OpenAPI.
-**Polling.** Intervalo desde configuración; recarga con debounce al mover o hacer zoom; se pausa cuando la pestaña está oculta (Page Visibility API).
-**Caché.** Redis con clave por bbox redondeado y TTL corto, más cabeceras HTTP de caché. El `throttle` es por IP.
-**Salida.** `JsonResource` con lista blanca de campos; nunca datos personales.
+**Decision.** Read-only JSON endpoint `GET /api/v1/outages?bbox=…`, consumed by the adapter with `fetch`.
+**Why not a Livewire action.** Every Livewire poll hydrates and dehydrates the entire component state (expensive), the data goes through the component snapshot (PII risk) and it is hard to cache. The endpoint is stateless, cacheable and documentable with OpenAPI.
+**Polling.** Interval from configuration; reload with debounce when panning or zooming; paused when the tab is hidden (Page Visibility API).
+**Cache.** Redis with a key per rounded bbox and a short TTL, plus HTTP cache headers. The `throttle` is per IP.
+**Output.** `JsonResource` with an allowlist of fields; never personal data.
 
-### ADR 08 — Zona horaria
+### ADR 08 — Time zone
 
-**Decisión.** Todo en UTC en la base de datos y en la aplicación. El servidor renderiza `<time datetime="2026-12-17T10:00:00Z">` y el navegador lo muestra en la zona del usuario con `Intl.DateTimeFormat().resolvedOptions().timeZone`. Fallback: UTC.
-**Por qué.** Es exacta, gratis y funciona para invitados; la alternativa (preferencia en el perfil o geolocalización por IP) tiene fricción o es imprecisa. El primer render del servidor no conoce la zona del usuario, por eso el formateo es en el cliente.
+**Decision.** Everything in UTC in the database and in the application. The server renders `<time datetime="2026-12-17T10:00:00Z">` and the browser displays it in the user's time zone with `Intl.DateTimeFormat().resolvedOptions().timeZone`. Fallback: UTC.
+**Why.** It is exact, free and works for guests; the alternative (profile preference or IP geolocation) has friction or is imprecise. The server's first render does not know the user's time zone, which is why formatting happens on the client.
 
-### ADR 09 — Identificadores públicos
+### ADR 09 — Public identifiers
 
-**Decisión.** ULID para los reportes.
-**Por qué.** Evita enumerar `/reports/1, /2, /3` y no revela el volumen de datos. Ordenable por tiempo, a diferencia de un UUID v4.
+**Decision.** ULIDs for reports.
+**Why.** It avoids enumerating `/reports/1, /2, /3` and does not reveal data volume. Sortable by time, unlike a UUID v4.
 
-### ADR 10 — Contraste del acento en el sistema de diseño
+### ADR 10 — Accent contrast in the design system
 
-**Contexto.** El enunciado fija `--color-accent: #E5484D` (§6.1) y a la vez pide el número de paso "monoespaciado pequeño en `--color-accent`" (§6.3) y "contraste suficiente" (línea 240). Medido: acento sobre blanco = 3.91:1, sobre accent-soft = 3.43:1; WCAG AA pide 4.5:1 para texto normal (3:1 solo para texto grande o elementos no textuales).
-**Decisión.** Se mantiene el valor exacto del enunciado. Donde el texto no tiene que ser acento se recombina la paleta: botón `#111` sobre acento (4.82), tag y error `#111` sobre accent-soft (16.53), enlaces `#111` (18.88), hover del botón en accent-soft con ring de acento (16.53). El número de paso queda en acento (3.91:1), documentado como limitación conocida.
-**Alternativas descartadas.** Agrandar el número (rompe "pequeño"); oscurecer el acento a `#D93A40` (4.54) o `#C73338` (5.30) (rompe el valor pedido); cambiar el color del número (rompe "en acento").
-**Consecuencias.** Es la única limitación de contraste del sistema. Está repetida en `app.css`, `DECISIONES.md` (D35) y `defensa/modulos/M07.md`.
+**Context.** The brief sets `--color-accent: #E5484D` (§6.1) and also asks for the step number as "small monospace in `--color-accent`" (§6.3) and "sufficient contrast" (line 240). Measured: accent on white = 3.91:1, on accent-soft = 3.43:1; WCAG AA requires 4.5:1 for normal text (3:1 only for large text or non-text elements).
+**Decision.** The exact value from the brief is kept. Where the text does not have to be the accent, the palette is recombined: button `#111` on accent (4.82), tag and error `#111` on accent-soft (16.53), links `#111` (18.88), button hover on accent-soft with accent ring (16.53). The step number stays in accent (3.91:1), documented as a known limitation.
+**Discarded alternatives.** Enlarging the number (breaks "small"); darkening the accent to `#D93A40` (4.54) or `#C73338` (5.30) (breaks the requested value); changing the number's color (breaks "in accent").
+**Consequences.** It is the only contrast limitation of the system. It is repeated in `app.css`, `DECISIONES.md` (D35) and `defensa/modulos/M07.md`.
 
-## 7. Consideraciones de seguridad
+## 7. Security considerations
 
-- **CSRF:** el middleware `PreventRequestForgery` revisa el origen de la petición (`Sec-Fetch-Site`) y, si eso no alcanza, exige el token (`@csrf`) en todos los formularios. Un token inválido responde 419, con su página de error.
-- **Sesión:** guard `web` por sesión, sesiones en Redis; regeneración al autenticar (Fortify), cookies `HttpOnly`, `SameSite=Lax` y `Secure` según `SESSION_SECURE_COOKIE` (solo HTTPS).
-- **Límites de solicitudes de auth:** 5 POST/min por IP en login y registro, con la clave solo en la IP; `X-Forwarded-For` se ignora salvo que `TRUSTED_PROXIES` declare un proxy propio (D60, D61).
-- **Redirección solo interna:** tras login y registro, el destino es `/` o la URL propia guardada por `intended()`; ningún `?redirect=` externo influye (S13, D43).
-- **Enumeración de usuarios:** el login da el mismo mensaje para email inexistente y clave incorrecta; el registro sí revela si un email existe (limitación documentada, S12), limitada a 5 intentos por minuto.
-- **Doble envío:** estado «Enviando…» en el cliente (D90, D92), `unique` en el email y límite por IP. Riesgo residual R7: dos registros casi simultáneos desde pestañas distintas pueden chocar con el índice (error, no cuenta duplicada).
-- **Livewire, estado modificable por el cliente:** los IDs viajan con `#[Locked]` y cada acción llama `$this->authorize()` con la Policy **antes** de tocar el modelo. Hay tests que manipulan el estado del componente y esperan 403.
-- **Autorización en el servidor para todas las acciones** (Livewire, POST y JSON), no solo en `mount()` ni en el middleware de la ruta.
-- **Límites de abuso en la Action** (M04, D12, L158-161): los dos límites de creación viven dentro de `CreateOutage`, en la misma transacción que cuenta e inserta, así que cualquier punto de entrada (acción de Livewire, POST o JSON) los hereda sin repetir código.
-  - **Rate limit por hora:** clave por usuario `outages:create:{user_id}`, ventana de 3600 s, máximo `config('outages.max_per_hour')` (5 por defecto). Se chequea con `RateLimiter::tooManyAttempts` dentro del lock y se consume con `hit($key, 3600)` **solo tras crear con éxito** (D26): un rechazo no gasta cupo.
-  - **Máximo de activos:** se cuenta con el scope `Outage::active()` (`status = active AND expires_at > now()`), nunca con `status` solo, contra `config('outages.max_active')` (3 por defecto).
-  - **Serialización por usuario (REQ-11, D129):** dentro de la transacción se bloquea la fila del usuario (`User::whereKey(...)->lockForUpdate()`); el segundo envío simultáneo espera, y al entrar ve el `hit()` y las filas del primero. El lock por usuario garantiza por diseño que dos peticiones concurrentes no superen el máximo; usuarios distintos no se bloquean entre sí.
-  - **Configuración por entorno:** ambos valores salen de `config/outages.php` (`env()` solo en `config/`, PHP-10) y un valor menor que 1 **falla cerrado** (rechaza toda creación, D133).
-  - **Errores:** se lanza `OutageLimitExceeded` (base) con `userMessage()` y `status()`; `TooManyOutages` responde `429` + `Retry-After`, `TooManyActiveOutages` responde `422`. La UI (M09) mostrará el mensaje en línea (captura la base); un POST HTML vuelve al formulario con el error en `limit`; en JSON lo pinta el render global de `bootstrap/app.php`, que no responde JSON a las peticiones de Livewire (el header `X-Livewire`).
-- **Sin PII expuesta:** el mapa público no pasa datos por Livewire; el JSON usa `JsonResource` con lista blanca. Test que busca nombre, correo y `user_id` en el HTML y en el JSON.
-- **XSS:** la descripción se inserta como texto en el detalle del mapa, nunca como HTML.
-- **Secretos:** `.env` ignorado desde el primer commit; `.env.example` sin valores reales; revisión de `git status` antes de cada commit.
-- **Asignación masiva:** `$fillable` explícito o atributos no asignables; el `user_id` y el estado se fijan en la Action, nunca desde el request.
+- **CSRF:** the `PreventRequestForgery` middleware checks the request origin (`Sec-Fetch-Site`) and, if that is not enough, requires the token (`@csrf`) in all forms. An invalid token responds 419, with its error page.
+- **Session:** `web` guard with sessions, stored in Redis; regeneration on authentication (Fortify), `HttpOnly`, `SameSite=Lax` and `Secure` cookies according to `SESSION_SECURE_COOKIE` (HTTPS only).
+- **Auth request limits:** 5 POST/min per IP on login and registration, keyed on IP only; `X-Forwarded-For` is ignored unless `TRUSTED_PROXIES` declares a proxy of our own (D60, D61).
+- **Internal-only redirect:** after login and registration, the destination is `/` or the own URL stored by `intended()`; no external `?redirect=` has any effect (S13, D43).
+- **User enumeration:** login gives the same message for a non-existent email and an incorrect password; registration does reveal whether an email exists (documented limitation, S12), limited to 5 attempts per minute.
+- **Double submit:** "Sending…" state on the client (D90, D92), `unique` on the email and per-IP limit. Residual risk R7: two nearly simultaneous registrations from different tabs may collide on the index (error, not a duplicate account).
+- **Livewire, client-modifiable state:** IDs travel with `#[Locked]` and every action calls `$this->authorize()` with the Policy **before** touching the model. There are tests that tamper with the component state and expect 403.
+- **Server-side authorization for all actions** (Livewire, POST and JSON), not only in `mount()` or the route middleware.
+- **Abuse limits in the Action** (M04, D12, L158-161): both creation limits live inside `CreateOutage`, in the same transaction that counts and inserts, so any entry point (Livewire action, POST or JSON) inherits them without repeating code.
+  - **Hourly rate limit:** per-user key `outages:create:{user_id}`, 3600 s window, maximum `config('outages.max_per_hour')` (5 by default). Checked with `RateLimiter::tooManyAttempts` inside the lock and consumed with `hit($key, 3600)` **only after a successful creation** (D26): a rejection does not spend quota.
+  - **Max active:** counted with the `Outage::active()` scope (`status = active AND expires_at > now()`), never with `status` alone, against `config('outages.max_active')` (3 by default).
+  - **Per-user serialization (REQ-11, D129):** inside the transaction the user's row is locked (`User::whereKey(...)->lockForUpdate()`); a second simultaneous submission waits, and on entry it sees the `hit()` and the first one's rows. The per-user lock guarantees by design that two concurrent requests cannot exceed the maximum; different users do not block each other.
+  - **Per-environment configuration:** both values come from `config/outages.php` (`env()` only in `config/`, PHP-10) and a value below 1 **fails closed** (rejects every creation, D133).
+  - **Errors:** `OutageLimitExceeded` (base) is thrown with `userMessage()` and `status()`; `TooManyOutages` responds `429` + `Retry-After`, `TooManyActiveOutages` responds `422`. The UI (M09) will show the message inline (it catches the base); an HTML POST returns to the form with the error in `limit`; in JSON it is rendered by the global render in `bootstrap/app.php`, which does not respond with JSON to Livewire requests (the `X-Livewire` header).
+- **No exposed PII:** the public map does not pass data through Livewire; the JSON uses `JsonResource` with an allowlist. Test that searches for name, email and `user_id` in the HTML and in the JSON.
+- **XSS:** the description is inserted as text in the map detail, never as HTML.
+- **Secrets:** `.env` ignored from the first commit; `.env.example` without real values; `git status` review before each commit.
+- **Mass assignment:** explicit `$fillable` or non-assignable attributes; `user_id` and status are set in the Action, never from the request.
 
-## 8. Consideraciones de escalabilidad
+## 8. Scalability considerations
 
-Escenario: 100.000 usuarios activos durante un apagón en toda la ciudad.
+Scenario: 100.000 active users during a citywide blackout.
 
-- **Polling del mapa:** es la carga dominante. Se mitiga con caché Redis por bbox redondeado y TTL corto, cabeceras HTTP de caché, pausa con la pestaña oculta y un intervalo configurable. El endpoint además acota con un tope de resultados (`MAP_MAX_RESULTS`) y un throttle por IP (`MAP_THROTTLE_PER_MINUTE`), así que un bbox válido no puede inflar la carga. Con WebSockets (Reverb, extra B1) se dejaría de hacer polling.
-- **Endpoint JSON:** stateless, se escala horizontalmente detrás de Nginx; se puede servir desde réplicas de lectura de Postgres. Devuelve solo el área visible, con proyección explícita y sin datos personales.
-- **PHP-FPM:** escalar réplicas horizontalmente; las sesiones en Redis permiten balancear sin afinidad de sesión.
-- **Base de datos:** réplicas de lectura para las consultas del mapa; el índice GiST y el bbox acotan las filas; partición futura por fecha si la tabla histórica crece.
-- **Workers y scheduler:** colas en Redis; varios workers para la expiración. Horizon como mejora documentada, no necesaria para la prueba.
-- **Livewire:** menos round-trips cuanto menos estado por componente; las pantallas de escritura son pocas por usuario.
-- **Teselas OSM:** con alto tráfico se cambia a un proveedor de teselas desde el adaptador (ver ADR 05).
+- **Map polling:** it is the dominant load. It is mitigated with a Redis cache per rounded bbox and short TTL, HTTP cache headers, pausing when the tab is hidden and a configurable interval. The endpoint also caps results (`MAP_MAX_RESULTS`) and throttles per IP (`MAP_THROTTLE_PER_MINUTE`), so a valid bbox cannot inflate the load. With WebSockets (Reverb, extra B1) polling would be dropped.
+- **JSON endpoint:** stateless, scales horizontally behind Nginx; can be served from Postgres read replicas. Returns only the visible area, with explicit projection and no personal data.
+- **PHP-FPM:** scale replicas horizontally; sessions in Redis allow balancing without session affinity.
+- **Database:** read replicas for map queries; the GiST index and the bbox limit the rows; future partitioning by date if the history table grows.
+- **Workers and scheduler:** queues in Redis; several workers for expiration. Horizon as a documented improvement, not needed for the test.
+- **Livewire:** fewer round-trips the less state per component; write screens are few per user.
+- **OSM tiles:** under high traffic, switch to a tile provider from the adapter (see ADR 05).
 
-## 9. Estado del documento
+## 9. Document status
 
-- [x] Diagrama del sistema
-- [x] Diagrama de capas
-- [x] Modelo de datos (ERD e índices)
-- [x] Superficie HTTP
+- [x] System diagram
+- [x] Layer diagram
+- [x] Data model (ERD and indexes)
+- [x] HTTP surface
 - [x] ADR 01–10
-- [x] Seguridad y escalabilidad
-- [x] Contraste con la sección 7.2 del enunciado (M00)
-- [x] Tabla de rutas final y colección OpenAPI (M06/M11) — la API pública está documentada en `docs/openapi.yaml` y enlazada desde §5; M11 la validó al cierre
-- [x] Suposiciones y limitaciones (README, M11)
+- [x] Security and scalability
+- [x] Contrast check against section 7.2 of the brief (M00)
+- [x] Final route table and OpenAPI collection (M06/M11) — the public API is documented in `docs/openapi.yaml` and linked from §5; M11 validated it at close
+- [x] Assumptions and limitations (README, M11)

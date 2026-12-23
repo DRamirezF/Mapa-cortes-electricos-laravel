@@ -112,7 +112,7 @@ final class OutageMapQueryTest extends TestCase
 
         $this->getJson(self::URL)->assertOk();
 
-        // 1000 es el tope duro; +1 para detectar truncación.
+        // 1000 is the hard cap; +1 to detect truncation.
         $this->assertStringContainsString('limit 1001', strtolower((string) $sql));
     }
 

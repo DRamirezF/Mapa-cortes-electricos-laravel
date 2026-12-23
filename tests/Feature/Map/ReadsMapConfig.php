@@ -7,7 +7,7 @@ namespace Tests\Feature\Map;
 trait ReadsMapConfig
 {
     /**
-     * Extrae y decodifica el atributo data-map-config del HTML renderizado.
+     * Extract and decode the data-map-config attribute from the rendered HTML.
      *
      * @return array<string, mixed>
      */
@@ -15,7 +15,7 @@ trait ReadsMapConfig
     {
         $this->assertSame(1, preg_match('/data-map-config="([^"]+)"/', $html, $matches));
 
-        // El navegador decodifica las entidades al leer dataset; acá se imita.
+        // The browser decodes entities when reading dataset; this mimics that.
         $payload = html_entity_decode($matches[1]);
 
         return json_decode($payload, true, flags: JSON_THROW_ON_ERROR);

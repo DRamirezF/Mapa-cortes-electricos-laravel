@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# ---------- 1. Dependencias PHP (Composer) ----------
+# ---------- 1. PHP dependencies (Composer) ----------
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
@@ -8,7 +8,7 @@ RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --no-
 COPY . .
 RUN composer dump-autoload --no-dev --optimize --no-scripts
 
-# ---------- 2. Recursos frontend (Vite + Tailwind) ----------
+# ---------- 2. Frontend assets (Vite + Tailwind) ----------
 FROM node:22-alpine AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -18,7 +18,7 @@ COPY resources ./resources
 COPY public ./public
 RUN npm run build
 
-# ---------- 3. Runtime PHP-FPM ----------
+# ---------- 3. PHP-FPM runtime ----------
 FROM php:8.4-fpm-alpine AS app
 RUN apk add --no-cache postgresql-client \
  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS postgresql-dev \
@@ -38,12 +38,12 @@ USER www-data
 ENTRYPOINT ["entrypoint"]
 CMD ["php-fpm"]
 
-# ---------- 4. Nginx (sirve public/ de la etapa de compilación) ----------
+# ---------- 4. Nginx (serves public/ from the build stage) ----------
 FROM nginx:alpine AS web
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=assets /app/public /var/www/public
 
-# ---------- 5. Desarrollo (dependencias de desarrollo + tests) ----------
+# ---------- 5. Development (dev dependencies + tests) ----------
 FROM composer:2 AS vendor-dev
 WORKDIR /app
 COPY composer.json composer.lock ./
@@ -51,10 +51,10 @@ RUN composer install --no-interaction --no-progress --prefer-dist --no-scripts -
  && composer dump-autoload --optimize --no-scripts
 
 FROM app AS dev
-# En desarrollo corremos como root: los volúmenes montados desde Windows no
-# respetan los permisos POSIX de www-data.
+# In development we run as root: volumes mounted from Windows do not
+# respect the POSIX permissions of www-data.
 USER root
-# Composer en el contenedor de desarrollo para poder correr `composer check`
-# (Pint + Larastan + tests) sin PHP en el host.
+# Composer in the development container so we can run `composer check`
+# (Pint + Larastan + tests) without PHP on the host.
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY --from=vendor-dev /app/vendor /var/www/html/vendor

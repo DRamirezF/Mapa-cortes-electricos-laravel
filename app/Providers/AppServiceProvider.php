@@ -28,7 +28,7 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! $this->app->isProduction());
 
         // An attribute dropped by mass assignment is a bug, not a detail
-        // (mitigación S05).
+        // (S05 mitigation).
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
 
         // Public map API (M06): per-IP limit, same pattern as login/register.
@@ -37,7 +37,7 @@ class AppServiceProvider extends ServiceProvider
             max(1, (int) config('map.throttle_per_minute', 60)),
         )->by($request->ip())->response(
             fn (Request $request, array $headers): JsonResponse => response()->json(
-                ['message' => 'Demasiadas solicitudes. Intenta de nuevo en unos segundos.'],
+                ['message' => 'Too many requests. Try again in a few seconds.'],
                 429,
                 $headers, // forward the limiter headers: without them Retry-After is lost
             ),

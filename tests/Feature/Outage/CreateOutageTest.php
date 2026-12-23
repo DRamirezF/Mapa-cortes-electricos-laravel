@@ -30,7 +30,7 @@ final class CreateOutageTest extends TestCase
             'radius_km' => 5.0,
             'duration_type' => 'fixed',
             'hours' => 6,
-            'description' => 'Corte de prueba',
+            'description' => 'Test outage',
             ...$overrides,
         ]);
     }
@@ -47,7 +47,7 @@ final class CreateOutageTest extends TestCase
         $this->assertSame($user->id, $outage->user_id);
         $this->assertSame(OutageStatus::Active, $outage->status);
         $this->assertSame(5000, $outage->radius_m);
-        $this->assertSame('Corte de prueba', $outage->description);
+        $this->assertSame('Test outage', $outage->description);
         $this->assertTrue($outage->created_at->equalTo(now()));
         $this->assertTrue($outage->expires_at->equalTo(now()->addHours(6)));
     }

@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-6" x-data="{ radius: {{ $this->form->radius_km }} }">
     <header>
-        <h1 class="text-2xl font-semibold tracking-tight text-text">Editar reporte</h1>
-        <p class="mt-1 text-sm text-text-muted">Ajusta el radio, la duración y la descripción del corte.</p>
+        <h1 class="text-2xl font-semibold tracking-tight text-text">Edit report</h1>
+        <p class="mt-1 text-sm text-text-muted">Adjust the radius, duration and description of the outage.</p>
     </header>
 
     @if (session('status'))
@@ -32,7 +32,7 @@
              (D173): the label follows the slider without a request, and the
              circle follows it through `map:set-radius`. --}}
         <div class="flex flex-col gap-1.5">
-            <label for="form.radius_km" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Radio</label>
+            <label for="form.radius_km" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Radius</label>
             <input
                 id="form.radius_km"
                 type="range"
@@ -42,18 +42,18 @@
                 wire:model="form.radius_km"
                 x-on:input="radius = Number($event.target.value); if ($refs.map) { $refs.map.dispatchEvent(new CustomEvent('map:set-radius', { detail: { km: radius } })); }"
                 class="w-full accent-accent">
-            <span data-radius-value x-text="radius.toLocaleString('es', { maximumFractionDigits: 1 }) + ' km'" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">{{ $this->form->radius_km }} km</span>
-            <span class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Radio reportado: <x-radius :meters="$this->outage->radius_m" /></span>
+            <span data-radius-value x-text="radius.toLocaleString('en', { maximumFractionDigits: 1 }) + ' km'" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">{{ $this->form->radius_km }} km</span>
+            <span class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Reported radius: <x-radius :meters="$this->outage->radius_m" /></span>
             @error('form.radius_km')
                 <p id="form.radius_km-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
             @enderror
         </div>
 
         <div class="flex flex-col gap-1.5">
-            <label for="form.duration_type" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Duración</label>
+            <label for="form.duration_type" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Duration</label>
             <select id="form.duration_type" wire:model.live="form.duration_type" class="rounded-[var(--radius)] border border-border bg-bg px-3 py-2 text-sm text-text focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
-                <option value="fixed">Duración fija</option>
-                <option value="until_closed">Hasta que lo cierre</option>
+                <option value="fixed">Fixed duration</option>
+                <option value="until_closed">Until I close it</option>
             </select>
             @error('form.duration_type')
                 <p id="form.duration_type-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
@@ -70,9 +70,9 @@
                  the server-computed preview. --}}
             @if ($this->form->duration_type === 'fixed')
                 <div class="flex flex-col gap-1">
-                    <p class="text-lg font-semibold text-text" data-hours-remaining>Faltan {{ $this->previewRemainingHours() }} h</p>
+                    <p class="text-lg font-semibold text-text" data-hours-remaining>{{ $this->previewRemainingHours() }} h left</p>
                     <p class="font-mono text-[11px] uppercase tracking-widest text-text-muted">
-                        Vence <x-time :value="$this->previewExpiresAt()" />
+                        Expires <x-time :value="$this->previewExpiresAt()" />
                     </p>
                 </div>
 
@@ -103,8 +103,8 @@
                         wire:click="resetHours"
                         wire:loading.attr="disabled"
                         wire:target="resetHours"
-                        class="inline-flex min-h-11 items-center self-center text-sm text-text-muted underline underline-offset-4 hover:text-text lg:hidden">Reiniciar</button>
-                    <x-button variant="secondary" wire:click="resetHours" wire:loading.attr="disabled" wire:target="resetHours" class="max-lg:hidden">Reiniciar</x-button>
+                        class="inline-flex min-h-11 items-center self-center text-sm text-text-muted underline underline-offset-4 hover:text-text lg:hidden">Reset</button>
+                    <x-button variant="secondary" wire:click="resetHours" wire:loading.attr="disabled" wire:target="resetHours" class="max-lg:hidden">Reset</x-button>
                 </div>
 
                 @error('form.hours')
@@ -112,7 +112,7 @@
                 @enderror
             @else
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Vence</span>
+                    <span class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Expires</span>
                     <x-time :value="$this->previewExpiresAt()" />
                 </div>
 
@@ -125,18 +125,18 @@
 
         <x-textarea
             name="form.description"
-            label="Descripción (opcional)"
+            label="Description (optional)"
             wire:model="form.description"
             maxlength="{{ $maxDescription }}">{{ $this->form->description }}</x-textarea>
 
         <div class="flex flex-wrap items-center gap-3">
             <x-button type="submit" wire:loading.attr="disabled" wire:target="update">
-                <span wire:loading.remove wire:target="update">Guardar cambios</span>
-                <span wire:loading wire:target="update">Guardando…</span>
+                <span wire:loading.remove wire:target="update">Save changes</span>
+                <span wire:loading wire:target="update">Saving…</span>
             </x-button>
             <x-button variant="secondary" wire:click="close" wire:loading.attr="disabled" wire:target="close">
-                <span wire:loading.remove wire:target="close">La electricidad ha vuelto</span>
-                <span wire:loading wire:target="close">Cerrando…</span>
+                <span wire:loading.remove wire:target="close">Power is back</span>
+                <span wire:loading wire:target="close">Closing…</span>
             </x-button>
         </div>
     </form>

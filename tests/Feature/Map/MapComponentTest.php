@@ -12,7 +12,7 @@ class MapComponentTest extends TestCase
 {
     use ReadsMapConfig;
 
-    /** MAP-01: el contenedor queda aislado del morph y expuesto al boot JS. */
+    /** MAP-01: the container is isolated from the morph and exposed to the JS boot. */
     public function test_map_component_renders_an_isolated_container(): void
     {
         $html = (string) $this->blade('<x-map />');
@@ -23,7 +23,7 @@ class MapComponentTest extends TestCase
         $this->assertStringContainsString('border border-border', $html);
     }
 
-    /** MAP-02: la config llega completa y parseable al navegador. */
+    /** MAP-02: the config reaches the browser complete and parseable. */
     public function test_map_config_payload_is_decodable_and_contains_the_expected_keys(): void
     {
         $config = $this->mapConfig((string) $this->blade('<x-map />'));
@@ -35,7 +35,7 @@ class MapComponentTest extends TestCase
         $this->assertSame([config('map.default_lat'), config('map.default_lng')], $config['center']);
     }
 
-    /** MAP-03: los valores salen de config(), no hay literales de teselas en la vista. */
+    /** MAP-03: the values come from config(); there are no tile literals in the view. */
     public function test_map_config_values_come_from_configuration(): void
     {
         $defaultHtml = (string) $this->blade('<x-map />');
@@ -55,7 +55,7 @@ class MapComponentTest extends TestCase
         $this->assertStringNotContainsString('tile.openstreetmap.org', $source);
     }
 
-    /** MAP-04: el payload se escapa antes de inyectarlo en el HTML. */
+    /** MAP-04: the payload is escaped before it is injected into the HTML. */
     public function test_map_config_payload_is_escaped_when_injected_into_html(): void
     {
         config(['map.attribution' => '</script><script>alert(1)</script>']);
@@ -70,7 +70,7 @@ class MapComponentTest extends TestCase
         );
     }
 
-    /** MAP-05: el endpoint público viene de la ruta, del prop o de ninguno. */
+    /** MAP-05: the public endpoint comes from the route, the prop, or nothing. */
     public function test_public_mode_resolves_the_endpoint_from_the_route_or_the_prop(): void
     {
         $this->assertSame(
@@ -83,7 +83,7 @@ class MapComponentTest extends TestCase
         );
     }
 
-    /** MAP-06: el modo picker no arrastra endpoint ni datos de usuario. */
+    /** MAP-06: picker mode carries no endpoint or user data. */
     public function test_picker_mode_omits_the_endpoint_and_user_data(): void
     {
         $html = (string) $this->blade('<x-map mode="picker" />');
@@ -94,11 +94,11 @@ class MapComponentTest extends TestCase
         $this->assertArrayNotHasKey('email', $config);
         $this->assertArrayNotHasKey('name', $config);
         $this->assertStringNotContainsString('user_id', $html);
-        // El picker conserva el texto accesible interactivo.
-        $this->assertStringContainsString('Usa el teclado o el mouse', $html);
+        // The picker keeps the interactive accessible text.
+        $this->assertStringContainsString('Use the keyboard or the mouse', $html);
     }
 
-    /** MAP-06b (D149): el modo preview expone el punto y el radio iniciales. */
+    /** MAP-06b (D149): preview mode exposes the initial point and radius. */
     public function test_the_preview_mode_exposes_the_initial_point_and_radius(): void
     {
         $html = (string) $this->blade('<x-map mode="preview" :lat="-34.6037" :lng="-58.3816" :radiusKm="5" />');
@@ -109,22 +109,22 @@ class MapComponentTest extends TestCase
         $this->assertSame(-34.6037, $config['initial']['lat']);
         $this->assertSame(-58.3816, $config['initial']['lng']);
         $this->assertEqualsWithDelta(5.0, $config['initial']['radiusKm'], 0.0001);
-        // El preview no consulta el endpoint ni arrastra datos del corte.
+        // The preview does not query the endpoint or carry outage data.
         $this->assertArrayNotHasKey('endpoint', $config);
         $this->assertArrayNotHasKey('id', $config);
-        // El texto accesible describe un mapa de solo lectura (D177).
-        $this->assertStringContainsString('Mapa de solo lectura', $html);
-        $this->assertStringNotContainsString('Usa el teclado o el mouse', $html);
+        // The accessible text describes a read-only map (D177).
+        $this->assertStringContainsString('Read-only map', $html);
+        $this->assertStringNotContainsString('Use the keyboard or the mouse', $html);
     }
 
-    /** MAP-06d: el preview no registra el clic de elección del picker. */
+    /** MAP-06d: the preview does not register the picker's selection click. */
     public function test_the_preview_mode_does_not_wire_the_picker_click(): void
     {
         $source = (string) file_get_contents(resource_path('js/map/outage-map.js'));
 
-        // Contrato: el ÚNICO handler de clic del adaptador vive dentro del guard
-        // `options.mode === 'picker'`; en preview no se registra ninguno. La
-        // regex tolera reformateo (espacios), no un cambio de contrato.
+        // Contract: the ONLY click handler of the adapter lives inside the guard
+        // `options.mode === 'picker'`; in preview none is registered. The
+        // regex tolerates reformatting (spaces), not a contract change.
         $this->assertSame(1, substr_count($source, "map.on('click'"));
         $this->assertMatchesRegularExpression(
             "/if\s*\(\s*options\.mode\s*===\s*'picker'\s*\)\s*\{\s*map\.on\('click'/",
@@ -133,10 +133,10 @@ class MapComponentTest extends TestCase
     }
 
     /**
-     * MAP-12 (D177): en preview el pin es decorativo. Sin navegador (D85) se
-     * fija el contrato de fuente: el arrastre se deriva del modo y `dragend`
-     * (el único emisor de `map:point-selected` desde el pin) solo se engancha
-     * cuando el pin es arrastrable.
+     * MAP-12 (D177): in preview the pin is decorative. Without a browser (D85)
+     * the source contract is fixed: dragging is derived from the mode, and `dragend`
+     * (the only emitter of `map:point-selected` from the pin) is only hooked up
+     * when the pin is draggable.
      */
     public function test_the_preview_mode_pin_is_not_draggable(): void
     {
@@ -156,7 +156,7 @@ class MapComponentTest extends TestCase
         );
     }
 
-    /** MAP-06c: el preview sin punto ni radio falla cerrado, como el modo. */
+    /** MAP-06c: preview without a point or radius fails closed, like the mode. */
     public function test_the_preview_mode_requires_the_initial_values(): void
     {
         try {
@@ -170,11 +170,11 @@ class MapComponentTest extends TestCase
             }
 
             $this->assertInstanceOf(InvalidArgumentException::class, $root);
-            $this->assertStringContainsString('El modo preview requiere lat, lng y radiusKm', $root->getMessage());
+            $this->assertStringContainsString('The preview mode requires numeric lat, lng and radiusKm', $root->getMessage());
         }
     }
 
-    /** MAP-07: el HTML renderizado no filtra PII. */
+    /** MAP-07: the rendered HTML does not leak PII. */
     public function test_map_html_does_not_leak_personal_data(): void
     {
         $html = (string) $this->blade('<x-map />');
@@ -184,15 +184,15 @@ class MapComponentTest extends TestCase
         $this->assertStringNotContainsString('password', $html);
     }
 
-    /** MAP-08: un modo desconocido falla cerrado. */
+    /** MAP-08: an unknown mode fails closed. */
     public function test_map_component_rejects_an_unknown_mode(): void
     {
         try {
             $this->blade('<x-map mode="bogus" />');
             $this->fail('The map component accepted an unknown mode.');
         } catch (ViewException $exception) {
-            // Blade envuelve la excepción original en una ViewException por cada
-            // vista que atraviesa; la causa raíz es la que define el contrato.
+            // Blade wraps the original exception in a ViewException for each
+            // view it goes through; the root cause is the one that defines the contract.
             $root = $exception;
 
             while ($root->getPrevious() !== null) {
@@ -200,11 +200,11 @@ class MapComponentTest extends TestCase
             }
 
             $this->assertInstanceOf(InvalidArgumentException::class, $root);
-            $this->assertStringContainsString('Modo de mapa inválido: bogus', $root->getMessage());
+            $this->assertStringContainsString('Invalid map mode: bogus', $root->getMessage());
         }
     }
 
-    /** MAP-09: la altura se controla por clase Tailwind, nunca por style inline. */
+    /** MAP-09: height is controlled by a Tailwind class, never by inline style. */
     public function test_map_component_merges_height_classes_without_inline_style(): void
     {
         $html = (string) $this->blade('<x-map class="h-96" />');
@@ -214,7 +214,7 @@ class MapComponentTest extends TestCase
         $this->assertStringNotContainsString('style="height', $html);
     }
 
-    /** MAP-10: la vista no inserta HTML crudo ni scripts inline. */
+    /** MAP-10: the view does not insert raw HTML or inline scripts. */
     public function test_map_view_has_no_raw_html_output_or_inline_scripts(): void
     {
         $source = (string) file_get_contents(resource_path('views/components/map.blade.php'));
@@ -224,11 +224,11 @@ class MapComponentTest extends TestCase
     }
 
     /**
-     * MAP-11 (REQ-02/REQ-03, D147): el adaptador es el dueño del contrato de
-     * comandos. Los comandos UI → adaptador existen y CADA listener se limpia
-     * con el AbortController del adaptador (no con un cleanup suelto): se
-     * exige el signal dentro del listener de cada comando, no en cualquier
-     * listener del archivo.
+     * MAP-11 (REQ-02/REQ-03, D147): the adapter owns the command contract.
+     * Commands. UI → adapter commands exist and EACH listener is cleaned up
+     * with the adapter's AbortController (not with a loose cleanup): it
+     * requires the signal inside each command's listener, not in any
+     * listener in the file.
      */
     public function test_the_adapter_owns_the_map_command_contract(): void
     {
@@ -239,9 +239,9 @@ class MapComponentTest extends TestCase
 
             $this->assertNotFalse($start, "The {$command} listener is missing.");
 
-            // El bloque del listener termina donde empieza el siguiente: así no
-            // puede tomar prestado el signal de otro listener. Se busca por
-            // posición, sin depender del formato exacto del archivo.
+            // The listener block ends where the next one begins, so it cannot borrow
+            // another listener's signal. It is located by position, without depending on
+            // the exact file format.
             $next = strpos($source, 'element.addEventListener(', $start + 1);
             $block = substr($source, $start, ($next === false ? strlen($source) : $next) - $start);
 
@@ -253,7 +253,7 @@ class MapComponentTest extends TestCase
         }
     }
 
-    /** MAP-12: dentro de una ventana el mapa no repite el marco, pero conserva la caja. */
+    /** MAP-12: within a window the map does not repeat the frame, but keeps the box. */
     public function test_flush_map_drops_the_frame_but_keeps_the_box(): void
     {
         $html = (string) $this->blade('<x-map flush class="h-96" />');
@@ -265,11 +265,11 @@ class MapComponentTest extends TestCase
     }
 
     /**
-     * MAP-13: la capa de cortes es un FeatureGroup.
+     * MAP-13: the outages layer is a FeatureGroup.
      *
-     * `fitToOutages()` llama a `outagesLayer.getBounds()`, que existe en
-     * `L.featureGroup()` pero NO en `L.layerGroup()`. Sin runner JS (D85) la
-     * guarda es sobre el fuente; el error real fue `getBounds is not a function`.
+     * `fitToOutages()` calls `outagesLayer.getBounds()`, which exists in
+     * `L.featureGroup()` but NOT in `L.layerGroup()`. Without a JS runner (D85) the
+     * guard is on the source; the real error was `getBounds is not a function`.
      */
     public function test_the_outages_layer_is_a_feature_group(): void
     {

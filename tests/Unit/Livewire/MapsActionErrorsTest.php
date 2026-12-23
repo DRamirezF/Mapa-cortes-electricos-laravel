@@ -18,14 +18,14 @@ final class MapsActionErrorsTest extends TestCase
         $double = $this->double();
 
         $double->mapErrors(ValidationException::withMessages([
-            'hours' => 'La duración no es válida.',
-            'radius_km' => 'El radio no es válido.',
+            'hours' => 'Duration is not valid.',
+            'radius_km' => 'Radius is not valid.',
         ]));
 
         $errors = $double->getErrorBag();
 
-        $this->assertSame(['La duración no es válida.'], $errors->get('form.hours'));
-        $this->assertSame(['El radio no es válido.'], $errors->get('form.radius_km'));
+        $this->assertSame(['Duration is not valid.'], $errors->get('form.hours'));
+        $this->assertSame(['Radius is not valid.'], $errors->get('form.radius_km'));
         $this->assertFalse($errors->has('hours'));
         $this->assertFalse($errors->has('radius_km'));
     }
@@ -44,7 +44,7 @@ final class MapsActionErrorsTest extends TestCase
         try {
             $this->double()->callActor();
 
-            $this->fail('Se esperaba un 403 sin usuario autenticado.');
+            $this->fail('Expected a 403 without an authenticated user.');
         } catch (HttpException $exception) {
             $this->assertSame(403, $exception->getStatusCode());
         }

@@ -13,9 +13,9 @@ enum OutageStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Active => 'Activo',
-            self::Expired => 'Expirado',
-            self::Closed => 'Cerrado',
+            self::Active => 'Active',
+            self::Expired => 'Expired',
+            self::Closed => 'Closed',
         };
     }
 

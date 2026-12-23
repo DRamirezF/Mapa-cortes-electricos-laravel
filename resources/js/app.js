@@ -1,8 +1,8 @@
 import { createOutageMap, destroyMap, describeRemaining, formatDate, formatRadius } from './map/outage-map';
 
-// El servidor imprime las fechas en UTC (<time datetime="...Z">) y aquí se
-// reemplazan por el texto formateado en la zona horaria del navegador (Intl).
-const timeFormatter = new Intl.DateTimeFormat('es', {
+// The server prints dates in UTC (<time datetime="...Z">) and here they are
+// replaced with the text formatted in the browser's time zone (Intl).
+const timeFormatter = new Intl.DateTimeFormat('en', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -11,7 +11,7 @@ const timeFormatter = new Intl.DateTimeFormat('es', {
     timeZoneName: 'short',
 });
 
-// Un solo <time> se formatea; los inválidos quedan con el texto del servidor.
+// A single <time> is formatted; invalid ones keep the server text.
 const formatTime = (element) => {
     const date = new Date(element.getAttribute('datetime'));
 
@@ -22,17 +22,17 @@ const formatTime = (element) => {
     element.textContent = timeFormatter.format(date);
 };
 
-// Se re-aplica a un subárbol: al cargar la página y, vía el hook de morph de
-// Livewire, a los nodos que el morph crea o actualiza (JS-07). Los nodos de la
-// cuenta atrás quedan fuera: su texto lo administra el componente `countdown`
-// (el formateo absoluto lo pisaría).
+// Re-applied to a subtree: on page load and, via Livewire's morph hook, to
+// the nodes the morph creates or updates (JS-07). Countdown nodes are
+// excluded: their text is managed by the `countdown` component
+// (absolute formatting would override it).
 const formatTimes = (root = document) => {
     root.querySelectorAll('time[datetime]:not([data-countdown])').forEach(formatTime);
 };
 
-// Formularios con envío deshabilitado hasta que todos sus campos sean válidos,
-// con el error de cada campo visible en cuanto se toca. Es una mejora
-// progresiva: sin JS el botón sigue activo y el servidor valida.
+// Forms with submission disabled until all their fields are valid,
+// with each field's error visible as soon as it is touched. It is progressive
+// enhancement: without JS the button stays active and the server validates.
 document.querySelectorAll('[data-required-form]').forEach((form) => {
     const button = form.querySelector('button[type="submit"]');
     const fields = Array.from(form.querySelectorAll('input:not([type="hidden"])'));
@@ -46,40 +46,40 @@ document.querySelectorAll('[data-required-form]').forEach((form) => {
     const touched = new Set();
 
     const requiredMessages = {
-        name: 'El nombre es obligatorio.',
-        email: 'El correo electrónico es obligatorio.',
-        password: 'La contraseña es obligatoria.',
-        password_confirmation: 'La confirmación de la contraseña es obligatoria.',
+        name: 'The name is required.',
+        email: 'The email is required.',
+        password: 'The password is required.',
+        password_confirmation: 'The password confirmation is required.',
     };
 
-    // El navegador ya conoce las reglas (required, type, minlength): se lee su
-    // veredicto en vez de repetirlas.
+    // The browser already knows the rules (required, type, minlength): its
+    // verdict is read instead of repeating them.
     const messageFor = (field) => {
         if (field.validity.valueMissing) {
             return requiredMessages[field.name] ?? '';
         }
 
         if (field.validity.typeMismatch) {
-            return 'El correo electrónico no es válido.';
+            return 'The email is not valid.';
         }
 
         if (field.validity.tooShort) {
-            return 'La contraseña debe tener al menos 8 caracteres.';
+            return 'The password must be at least 8 characters.';
         }
 
         if (field.validity.customError) {
-            return 'Las contraseñas no coinciden.';
+            return 'The password confirmation does not match.';
         }
 
         return '';
     };
 
-    // La confirmación no tiene una regla nativa que la compare con la
-    // contraseña: se le pasa el veredicto con setCustomValidity, también cada
-    // vez que cambia la contraseña.
+    // The confirmation has no native rule comparing it with the
+    // password: the verdict is passed with setCustomValidity, also each
+    // time the password changes.
     const syncConfirmation = () => {
         if (password && confirmation) {
-            confirmation.setCustomValidity(confirmation.value !== password.value ? 'Las contraseñas no coinciden.' : '');
+            confirmation.setCustomValidity(confirmation.value !== password.value ? 'The password confirmation does not match.' : '');
         }
     };
 
@@ -125,18 +125,18 @@ document.querySelectorAll('[data-required-form]').forEach((form) => {
         field.addEventListener('change', refresh);
     });
 
-    // El autofill del navegador puede rellenar los campos sin disparar eventos:
-    // se recalcula al cargar la página y al entrar en cualquier campo.
+    // Browser autofill can fill fields without firing events:
+    // it is recalculated on page load and when entering any field.
     window.addEventListener('load', refresh);
     form.addEventListener('focusin', refresh);
 
     refresh();
 });
 
-// Estado de envío: al enviar un formulario POST su botón se desactiva y pasa a
-// "Enviando…", y un segundo envío se ignora. Es una mejora progresiva: sin JS
-// el botón queda activo con su texto original y el servidor responde igual.
-// Devuelve el formulario a su estado normal (también si la navegación no llega).
+// Submission state: when a POST form is submitted its button is disabled and changes to
+// "Sending…", and a second submit is ignored. It is progressive enhancement: without JS
+// the button stays active with its original text and the server responds the same.
+// Returns the form to its normal state (also if navigation never happens).
 const stopSending = (form) => {
     const button = form.querySelector('button[type="submit"]');
 
@@ -149,9 +149,9 @@ const stopSending = (form) => {
     delete form.dataset.sending;
 };
 
-// Si la navegación no ocurre (red caída, botón "Parar"), el botón no puede
-// quedar trabado en "Enviando…" hasta recargar: a los 15 s se restaura si la
-// página sigue visible. Al navegar de verdad, el temporizador muere con ella.
+// If navigation does not happen (network down, "Stop" button), the button cannot
+// get stuck on "Sending…" until reload: it is restored after 15 s if the
+// page is still visible. When navigating for real, the timer dies with it.
 const SENDING_RESET_MS = 15000;
 let sendingResetTimer = null;
 
@@ -175,7 +175,7 @@ document.querySelectorAll('form').forEach((form) => {
         form.dataset.sending = 'true';
         button.dataset.label = button.textContent;
         button.disabled = true;
-        button.textContent = 'Enviando…';
+        button.textContent = 'Sending…';
 
         window.clearTimeout(sendingResetTimer);
         sendingResetTimer = window.setTimeout(() => {
@@ -186,8 +186,8 @@ document.querySelectorAll('form').forEach((form) => {
     });
 });
 
-// El botón "atrás" puede devolver la página tal como quedó (bfcache): pageshow
-// con persisted avisa de esa restauración y devuelve el botón a su estado normal.
+// The "back" button may restore the page as it was left (bfcache): pageshow
+// with persisted reports that restoration and returns the button to its normal state.
 window.addEventListener('pageshow', (event) => {
     if (! event.persisted) {
         return;
@@ -197,8 +197,8 @@ window.addEventListener('pageshow', (event) => {
     document.querySelectorAll('form[data-sending]').forEach(stopSending);
 });
 
-// Botones "Mostrar/Ocultar" de los campos de contraseña: alternan el tipo del
-// input y su texto accesible, sin estado en el servidor.
+// "Show/Hide" buttons for password fields: they toggle the input type
+// and its accessible text, with no server state.
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {
     const input = document.getElementById(button.dataset.passwordToggle);
 
@@ -210,16 +210,16 @@ document.querySelectorAll('[data-password-toggle]').forEach((button) => {
         const show = input.type === 'password';
 
         input.type = show ? 'text' : 'password';
-        button.textContent = show ? 'Ocultar' : 'Mostrar';
+        button.textContent = show ? 'Hide' : 'Show';
         button.setAttribute('aria-pressed', String(show));
     });
 });
 
 formatTimes();
 
-// Menú móvil: el botón hamburguesa muestra u oculta los enlaces del nav.
-// aria-expanded guarda el estado; Escape cierra devolviendo el foco, un clic
-// fuera del header lo cierra sin moverlo y al pasar a escritorio se cierra.
+// Mobile menu: the hamburger button shows or hides the nav links.
+// aria-expanded stores the state; Escape closes it returning focus, a click
+// outside the header closes it without moving focus, and switching to desktop closes it.
 const navToggle = document.getElementById('nav-toggle');
 const mainNav = document.getElementById('main-nav');
 
@@ -227,7 +227,7 @@ if (navToggle && mainNav) {
     const setNavOpen = (open) => {
         mainNav.classList.toggle('hidden', ! open);
         navToggle.setAttribute('aria-expanded', String(open));
-        navToggle.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+        navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
         navToggle.textContent = open ? '✕' : '☰';
         navToggle.classList.toggle('bg-accent-soft', open);
         navToggle.classList.toggle('text-accent', open);
@@ -245,15 +245,15 @@ if (navToggle && mainNav) {
         }
     });
 
-    // El clic en el propio botón no cierra y reabre: el toggle ya lo maneja.
+    // Clicking the button itself does not close and reopen: the toggle already handles it.
     document.addEventListener('click', (event) => {
         if (navToggle.getAttribute('aria-expanded') === 'true' && ! event.target.closest('header')) {
             setNavOpen(false);
         }
     });
 
-    // En escritorio el panel se ve siempre; cerrarlo al entrar deja el móvil
-    // cerrado cuando se vuelve a achicar la ventana.
+    // On desktop the panel is always visible; closing it on entry leaves mobile
+    // closed when the window is shrunk again.
     const desktop = window.matchMedia('(min-width: 768px)');
 
     desktop.addEventListener('change', (event) => {
@@ -263,9 +263,9 @@ if (navToggle && mainNav) {
     });
 }
 
-// Cuenta atrás de la página 429: el final se calcula una sola vez y cada
-// segundo se pinta el tiempo real restante, así no se atrasa si la pestaña
-// pierde el foco. Al llegar a cero vuelve a la página anterior.
+// Countdown on the 429 page: the end is calculated only once and each
+// second the actual remaining time is painted, so it does not lag if the tab
+// loses focus. When it reaches zero it goes back to the previous page.
 document.querySelectorAll('[data-countdown]').forEach((element) => {
     const seconds = element.querySelector('[data-countdown-seconds]');
     const target = element.dataset.countdownTarget;
@@ -285,15 +285,15 @@ document.querySelectorAll('[data-countdown]').forEach((element) => {
         }
 
         window.clearInterval(interval);
-        element.textContent = 'Ya puedes volver a intentarlo. Volviendo…';
+        element.textContent = 'You can try again now. Going back…';
         window.setTimeout(() => window.location.assign(target), 1000);
     }, 1000);
 });
 
-// M09: puente Alpine ↔ Livewire ↔ mapa (D147, D150, D168).
-// `alpine:init` puede haber pasado antes de evaluar este módulo (el script de
-// Livewire es clásico y este módulo es `defer`): el flag hace idempotente el
-// registro y se escuchan los dos eventos.
+// M09: Alpine ↔ Livewire ↔ map bridge (D147, D150, D168).
+// `alpine:init` may have fired before this module is evaluated (Livewire's script is
+// classic and this module is `defer`): the flag makes registration idempotent and
+// both events are listened to.
 const formatRemaining = (milliseconds) => {
     const totalMinutes = Math.max(1, Math.round(milliseconds / 60000));
     const hours = Math.floor(totalMinutes / 60);
@@ -317,8 +317,8 @@ const registerAlpine = () => {
 
     window.Alpine.__sddRegistered = true;
 
-    // Cuenta atrás del tiempo restante: una sola fuente (el `datetime` en UTC
-    // que imprime el servidor) y un intervalo que se limpia al destruirse.
+    // Countdown of remaining time: a single source (the UTC `datetime`
+    // printed by the server) and an interval cleared on destroy.
     window.Alpine.data('countdown', () => ({
         interval: null,
 
@@ -331,7 +331,7 @@ const registerAlpine = () => {
             window.clearInterval(this.interval);
         },
 
-        // Se re-lee el atributo: el morph puede haber cambiado la fecha.
+        // The attribute is re-read: the morph may have changed the date.
         sync() {
             this.paint();
         },
@@ -346,7 +346,7 @@ const registerAlpine = () => {
             const remaining = date.getTime() - Date.now();
 
             if (remaining <= 0) {
-                this.$el.textContent = 'Vencido';
+                this.$el.textContent = 'Expired';
                 window.clearInterval(this.interval);
 
                 return;
@@ -356,13 +356,13 @@ const registerAlpine = () => {
         },
     }));
 
-    // Puente del formulario de creación: el mapa avisa una vez por gesto y acá
-    // se sincroniza el formulario (un request) y se reenvía el radio. El
-    // slider NO toca `$wire`: solo dibuja y actualiza el texto (T20).
+    // Bridge for the creation form: the map notifies once per gesture and here
+    // the form is synced (one request) and the radius is re-sent. The
+    // slider does NOT touch `$wire`: it only draws and updates the text (T20).
     //
-    // Contrato de la vista: `x-ref="map"` en <x-map>, `x-ref="radius"` (o
-    // `[data-radius-slider]`) en el input range, `[data-radius-value]` en el
-    // texto del radio y `x-on:input="previewRadius($event.target.value)"`.
+    // View contract: `x-ref="map"` on <x-map>, `x-ref="radius"` (or
+    // `[data-radius-slider]`) on the range input, `[data-radius-value]` on the
+    // radius text, and `x-on:input="previewRadius($event.target.value)"`.
     window.Alpine.data('outagePicker', () => ({
         pointListener: null,
 
@@ -424,7 +424,7 @@ const registerAlpine = () => {
             const output = this.$el.querySelector('[data-radius-value]');
 
             if (output) {
-                output.textContent = `${km.toLocaleString('es', { maximumFractionDigits: 1 })} km`;
+                output.textContent = `${km.toLocaleString('en', { maximumFractionDigits: 1 })} km`;
             }
 
             this.dispatchRadius(km);
@@ -436,8 +436,8 @@ document.addEventListener('alpine:init', registerAlpine);
 document.addEventListener('livewire:init', registerAlpine);
 registerAlpine();
 
-// Hook de morph (JS-07): los <time> que el morph crea o actualiza se vuelven a
-// formatear; los de cuenta atrás se re-sincronizan con su fecha nueva.
+// Morph hook (JS-07): <time> elements that the morph creates or updates are
+// formatted again; countdown ones are re-synced with their new date.
 const registerLivewireHooks = () => {
     if (! window.Livewire || window.Livewire.__sddMorphHook) {
         return;
@@ -473,18 +473,18 @@ const registerLivewireHooks = () => {
 document.addEventListener('livewire:init', registerLivewireHooks);
 registerLivewireHooks();
 
-// M08/M10: arranque del mapa. El adaptador (resources/js/map/outage-map.js) es
-// el único que conoce Leaflet; acá solo se instancia por contenedor y se
-// conecta su contrato de eventos con la UI del panel. La inicialización es
-// idempotente (WeakMap del adaptador), así que repetirla no duplica mapas.
+// M08/M10: map startup. The adapter (resources/js/map/outage-map.js) is
+// the only one that knows Leaflet; here it is only instantiated per container and
+// its event contract is wired to the panel UI. Initialization is
+// idempotent (adapter's WeakMap), so repeating it does not duplicate maps.
 const boots = new WeakMap();
 const wiredPanels = new WeakSet();
 let remainingTicker = null;
 
-// La instancia vive detrás de la promesa del import dinámico de Leaflet.
+// The instance lives behind the dynamic Leaflet import promise.
 async function withMap(element, callback) {
-    // La promesa del import puede rechazar (red, chunk): no dejamos una
-    // promesa sin manejar ni un clic muerto.
+    // The import promise may reject (network, chunk): we do not leave an unhandled
+    // promise or a dead click.
     const instance = await boots.get(element)?.catch(() => null);
 
     if (instance) {
@@ -510,8 +510,8 @@ function appendListDetail(list, label, value, remaining = null) {
     list.append(term, detail);
 }
 
-// La lista es el complemento accesible del popup: mismo detalle, HTML
-// semántico y solo nodos con textContent (nunca innerHTML).
+// The list is the accessible complement to the popup: same detail, semantic HTML
+// and only textContent nodes (never innerHTML).
 function renderList(list, outages) {
     list.replaceChildren();
 
@@ -522,12 +522,12 @@ function renderList(list, outages) {
         const details = document.createElement('dl');
         details.className = 'grid gap-1 text-sm';
 
-        appendListDetail(details, 'Inicio', formatDate(outage.started_at));
-        appendListDetail(details, 'Restante', describeRemaining(outage), {
+        appendListDetail(details, 'Start', formatDate(outage.started_at));
+        appendListDetail(details, 'Remaining', describeRemaining(outage), {
             expiresAt: outage.expires_at,
             durationType: outage.duration_type,
         });
-        appendListDetail(details, 'Radio', formatRadius(outage.radius_m));
+        appendListDetail(details, 'Radius', formatRadius(outage.radius_m));
 
         item.append(details);
 
@@ -557,22 +557,22 @@ function wirePanel(panel) {
     const tilesNote = panel.querySelector('[data-map-tiles-note]');
 
     const setCounter = (text) => {
-        // aria-live: solo se escribe si el texto cambia, para no repetir el
-        // anuncio en cada poll con el mismo conteo.
+        // aria-live: only written if the text changes, so the announcement is not
+        // repeated on every poll with the same count.
         if (counter && counter.textContent !== text) {
             counter.textContent = text;
         }
     };
 
     mapElement.addEventListener('map:outages-loading', (event) => {
-        // El intento arrancó: el botón se oculta acá y no en el clic, así no
-        // desaparece cuando el reload no llega a dispararse (F18).
+        // The attempt started: the button is hidden here and not on click, so it
+        // does not disappear when the reload never fires (F18).
         if (retry) {
             retry.hidden = true;
         }
 
         if (event.detail?.first) {
-            setCounter('Cargando cortes…');
+            setCounter('Loading outages…');
         }
     });
 
@@ -580,11 +580,11 @@ function wirePanel(panel) {
         const { count, outages, changed } = event.detail;
 
         if (count === 0) {
-            setCounter('No hay cortes activos en el área visible.');
+            setCounter('There are no active outages in the visible area.');
         } else if (count === 1) {
-            setCounter('1 corte activo en el área visible.');
+            setCounter('1 active outage in the visible area.');
         } else {
-            setCounter(`${count} cortes activos en el área visible.`);
+            setCounter(`${count} active outages in the visible area.`);
         }
 
         if (fit) {
@@ -601,9 +601,9 @@ function wirePanel(panel) {
     });
 
     mapElement.addEventListener('map:outages-error', () => {
-        // Si la primera carga falló, «Cargando cortes…» ya no es cierto: el
-        // aviso de error es el que manda (F17).
-        if (counter?.textContent === 'Cargando cortes…') {
+        // If the first load failed, "Loading outages…" is no longer true: the
+        // error message takes precedence (F17).
+        if (counter?.textContent === 'Loading outages…') {
             setCounter('');
         }
 
@@ -631,8 +631,8 @@ function wirePanel(panel) {
     }
 }
 
-// El restante de la lista cambia con el reloj, no con el payload: un solo
-// intervalo para todos los paneles, limpiado al navegar.
+// The list's remaining time changes with the clock, not with the payload: a single
+// interval for all panels, cleared on navigation.
 function startRemainingTicker() {
     if (remainingTicker !== null) {
         return;
@@ -668,12 +668,12 @@ function bootMaps() {
     }
 }
 
-// `livewire:navigated` también corre en la carga inicial; el WeakMap y el
-// WeakSet evitan duplicados en todos los casos.
+// `livewire:navigated` also runs on the initial load; the WeakMap and the
+// WeakSet prevent duplicates in all cases.
 document.addEventListener('livewire:navigating', () => {
     document.querySelectorAll('[data-map]').forEach((element) => {
         destroyMap(element);
-        // La instancia murió: no dejar la promesa vieja en el WeakMap.
+        // The instance died: do not leave the old promise in the WeakMap.
         boots.delete(element);
     });
     window.clearInterval(remainingTicker);

@@ -225,7 +225,7 @@ final class OutageRulesTest extends TestCase
             'radius_km' => 1,
             'duration_type' => DurationType::UntilClosed,
             'hours' => null,
-            'description' => 'Corte programado',
+            'description' => 'Outage scheduled',
             'user_id' => 7,
             'status' => 'active',
             'expires_at' => '2099-01-01 00:00:00',
@@ -233,7 +233,7 @@ final class OutageRulesTest extends TestCase
 
         $this->assertSame(DurationType::UntilClosed, $data->durationType);
         $this->assertNull($data->hours);
-        $this->assertSame('Corte programado', $data->description);
+        $this->assertSame('Outage scheduled', $data->description);
     }
 
     public function test_expires_at_for_a_fixed_duration_adds_the_hours(): void

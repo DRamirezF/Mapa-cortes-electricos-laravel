@@ -1,12 +1,12 @@
-// M08 · Adaptador del mapa de cortes eléctricos.
+// M08 · Power outage map adapter.
 //
-// Único módulo de `resources/` que conoce Leaflet (JS-10): el resto del
-// frontend usa `createOutageMap`/`destroyMap` y nunca `L`.
+// The only `resources/` module that knows Leaflet (JS-10): the rest of the
+// frontend uses `createOutageMap`/`destroyMap` and never `L`.
 
 const instances = new WeakMap();
 
-// Metros en la base y kilómetros en la UI (D28). Una sola conversión por
-// sentido, reutilizada en todo el archivo.
+// Meters at the base and kilometers in the UI (D28). A single conversion per
+// direction, reused throughout the file.
 function kmToMeters(km) {
     return km * 1000;
 }
@@ -15,9 +15,9 @@ function metersToKm(meters) {
     return meters / 1000;
 }
 
-const radiusFormatter = new Intl.NumberFormat('es', { maximumFractionDigits: 1 });
+const radiusFormatter = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
 
-const dateFormatter = new Intl.DateTimeFormat('es', {
+const dateFormatter = new Intl.DateTimeFormat('en', {
     dateStyle: 'medium',
     timeStyle: 'short',
 });
@@ -35,7 +35,7 @@ function formatDate(value) {
     const date = new Date(value);
 
     if (Number.isNaN(date.getTime())) {
-        return 'Sin fecha';
+        return 'No date';
     }
 
     return dateFormatter.format(date);
@@ -59,19 +59,19 @@ function formatDuration(milliseconds) {
 
 function describeRemaining(outage) {
     if (outage.duration_type === 'until_closed') {
-        return 'hasta que se cierre';
+        return 'until closed';
     }
 
     const expiresAt = new Date(outage.expires_at);
 
     if (Number.isNaN(expiresAt.getTime())) {
-        return 'Sin estimación';
+        return 'No estimate';
     }
 
     const remaining = expiresAt.getTime() - Date.now();
 
     if (remaining <= 0) {
-        return 'La electricidad ha vuelto';
+        return 'Expired';
     }
 
     return formatDuration(remaining);
@@ -81,7 +81,7 @@ function formatRadius(radiusM) {
     const radius = Number(radiusM);
 
     if (!Number.isFinite(radius)) {
-        return 'Sin datos';
+        return 'No data';
     }
 
     return `${radiusFormatter.format(metersToKm(radius))} km`;
@@ -103,15 +103,15 @@ function appendDetail(list, label, value, field = null) {
     list.append(term, detail);
 }
 
-// Popup construido con nodos DOM y `textContent`: los datos del servidor
-// jamás se interpretan como HTML (REQ-11).
+// Popup built with DOM nodes and `textContent`: server data
+// is never interpreted as HTML (REQ-11).
 function createOutagePopup(outage) {
     const container = document.createElement('div');
     const list = document.createElement('dl');
 
-    appendDetail(list, 'Inicio', formatDate(outage.started_at));
-    appendDetail(list, 'Restante', describeRemaining(outage), 'remaining');
-    appendDetail(list, 'Radio', formatRadius(outage.radius_m));
+    appendDetail(list, 'Start', formatDate(outage.started_at));
+    appendDetail(list, 'Remaining', describeRemaining(outage), 'remaining');
+    appendDetail(list, 'Radius', formatRadius(outage.radius_m));
 
     container.append(list);
 
@@ -124,19 +124,19 @@ function createOutagePopup(outage) {
     return container;
 }
 
-// La URL de teselas sale de `config('map.tile_url')`. Además de los
-// placeholders de Leaflet (`{z}`, `{x}`, `{y}`) admite `{key}`: se reemplaza
-// por la clave del proveedor, o por vacío cuando no hay clave.
+// The tile URL comes from `config('map.tile_url')`. In addition to the
+// Leaflet placeholders (`{z}`, `{x}`, `{y}`) it accepts `{key}`: it is replaced
+// by the provider key, or by empty when there is no key.
 function buildTileUrl(tileUrl, tileKey) {
     const key = tileKey ? encodeURIComponent(tileKey) : '';
 
     return tileUrl.replace('{key}', key);
 }
 
-// El bbox usa el orden de PostGIS: minLng,minLat,maxLng,maxLat. NO es el
-// orden de Leaflet (`lat,lng`): el endpoint compara cada par contra las
-// columnas `lng`/`lat`. Se redondea a 6 decimales (~0.1 m) y no toca el
-// mapa: es una función pura sobre `getSouthWest()`/`getNorthEast()`.
+// The bbox uses PostGIS order: minLng,minLat,maxLng,maxLat. It is NOT the
+// Leaflet order (`lat,lng`): the endpoint compares each pair against the
+// `lng`/`lat` columns. It is rounded to 6 decimals (~0.1 m) and does not touch the
+// map: it is a pure function over `getSouthWest()`/`getNorthEast()`.
 function boundsToBbox(bounds) {
     const southWest = bounds.getSouthWest();
     const northEast = bounds.getNorthEast();
@@ -150,9 +150,9 @@ function boundsToBbox(bounds) {
     ].join(',');
 }
 
-// El endpoint responde la colección de `OutageResource` (M06). Se aceptan
-// AMBOS formatos: el array plano o el sobre `{ data: [...] }` de un
-// `JsonResource`, para no atar el adaptador al estilo de serialización.
+// The endpoint returns the `OutageResource` collection (M06). BOTH formats
+// are accepted: the flat array or the `{ data: [...] }` envelope of a
+// `JsonResource`, so the adapter is not tied to the serialization style.
 function readOutages(payload) {
     if (Array.isArray(payload)) {
         return payload;
@@ -161,8 +161,8 @@ function readOutages(payload) {
     return Array.isArray(payload?.data) ? payload.data : [];
 }
 
-// Lista blanca pública (M06 ya no manda PII; esto es la segunda barrera): un
-// endpoint que filtrara un campo de más no lo propaga al DOM ni a los eventos.
+// Public allowlist (M06 no longer sends PII; this is the second barrier): an
+// endpoint that leaked an extra field would not propagate it to the DOM or events.
 const PUBLIC_FIELDS = [
     'id',
     'lat',
@@ -184,7 +184,7 @@ function normalizeOutage(outage) {
     return normalized;
 }
 
-// `Retry-After` puede venir en segundos o como fecha HTTP (RFC 9110).
+// `Retry-After` can come in seconds or as an HTTP date (RFC 9110).
 function parseRetryAfter(value) {
     if (!value) {
         return null;
@@ -201,9 +201,9 @@ function parseRetryAfter(value) {
     return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
 }
 
-// Un solo fetch por intento, con el `signal` del adaptador (se aborta al
-// destruir el mapa). El status viaja en el error para que el polling pueda
-// aplicar el backoff del 429 sin martillar el endpoint.
+// A single fetch per attempt, with the adapter's `signal` (aborted when
+// the map is destroyed). The status travels in the error so polling can
+// apply the 429 backoff without hammering the endpoint.
 async function fetchOutages(url, signal) {
     const response = await fetch(url, {
         signal,
@@ -211,7 +211,7 @@ async function fetchOutages(url, signal) {
     });
 
     if (!response.ok) {
-        const error = new Error(`La carga de cortes falló (${response.status})`);
+        const error = new Error(`Outage loading failed (${response.status})`);
         error.status = response.status;
         error.retryAfter = response.headers.get('Retry-After');
         throw error;
@@ -221,57 +221,57 @@ async function fetchOutages(url, signal) {
 }
 
 /**
- * Eventos que el adaptador emite sobre el elemento del mapa (`bubbles: true`),
- * para que Livewire o Alpine los escuchen:
+ * Events the adapter emits on the map element (`bubbles: true`),
+ * so Livewire or Alpine can listen to them:
  *
- * - `map:point-selected` → `detail: { lat, lng }`. Al arrastrar el pin o al
- *   hacer clic en el mapa (solo en modo `picker`).
- * - `map:radius-changed` → `detail: { km }`. Al dibujar o actualizar la vista
- *   previa del radio. Es informativo: el radio real se confirma al enviar.
- * - `map:outages-loading` → `detail: { first }`. Al empezar un fetch que pasa
- *   los guardas; `first` es `true` mientras no haya habido un payload exitoso.
- * - `map:outages-updated` → `detail: { count, outages, changed }`. Tras cada
- *   respuesta 200; `count` son los círculos dibujados y `changed` si la firma
- *   cambió (los círculos se redibujaron). El vacío es `count === 0`.
- * - `map:outages-error` → `detail: { status, retryAfterMs }`. Fetch fallido
- *   (nunca un aborto de `destroy()`).
- * - `map:tiles-error` → `detail: {}`. Primer error de teselas de la capa.
+ * - `map:point-selected` → `detail: { lat, lng }`. When dragging the pin or
+ *   clicking the map (only in `picker` mode).
+ * - `map:radius-changed` → `detail: { km }`. When drawing or updating the
+ *   preview. It is informational: the actual radius is confirmed on submit.
+ * - `map:outages-loading` → `detail: { first }`. When starting a fetch that passes
+ *   the guards; `first` is `true` until a successful payload has arrived.
+ * - `map:outages-updated` → `detail: { count, outages, changed }`. After each
+ *   200 response; `count` is the circles drawn and `changed` whether the signature
+ *   changed (the circles were redrawn). Empty is `count === 0`.
+ * - `map:outages-error` → `detail: { status, retryAfterMs }`. Failed fetch
+ *   (never an abort from `destroy()`).
+ * - `map:tiles-error` → `detail: {}`. First tile error of the layer.
  *
- * Comandos que el adaptador ESCUCHA en el mismo elemento (los emite Alpine):
+ * Commands the adapter LISTENS to on the same element (emitted by Alpine):
  *
- * - `map:set-point` → `detail: { lat, lng }`. Mueve el pin y el círculo.
- * - `map:set-radius` → `detail: { km }`. Redibuja la vista previa.
+ * - `map:set-point` → `detail: { lat, lng }`. Moves the pin and the circle.
+ * - `map:set-radius` → `detail: { km }`. Redraws the preview.
  *
- * Los comandos son silenciosos (no re-emiten `map:point-selected` ni
- * `map:radius-changed`): si re-emitieran, el ciclo Alpine → adaptador →
- * evento → Alpine se realimentaría (D147). Sus listeners se limpian con el
- * `AbortController` del adaptador.
+ * Commands are silent (they do not re-emit `map:point-selected` or
+ * `map:radius-changed`): if they did, the Alpine → adapter →
+ * event → Alpine cycle would feed back on itself (D147). Their listeners are cleaned up with the
+ * adapter's `AbortController`.
  *
- * Contrato de un corte (lo produce el endpoint JSON de M06; el adaptador no
- * inventa campos):
+ * Contract of an outage (produced by the M06 JSON endpoint; the adapter does not
+ * invent fields):
  * `{ id, lat, lng, radius_m, started_at, expires_at, duration_type, description }`
- * con `radius_m` en metros y las fechas en ISO 8601 UTC
- * (`duration_type` es `'fixed'` o `'until_closed'`).
+ * with `radius_m` in meters and dates in ISO 8601 UTC
+ * (`duration_type` is `'fixed'` or `'until_closed'`).
  */
 
 /**
- * Crea el mapa de cortes sobre un contenedor, o reutiliza el que ya existe
- * para ese contenedor (idempotente: sobrevive a re-render de Livewire).
+ * Creates the outage map on a container, or reuses the existing one
+ * for that container (idempotent: survives Livewire re-renders).
  *
- * @param {HTMLElement} element Contenedor con `data-map`.
- * @param {object} [options] Configuración que llega desde `data-map-config`.
- * @param {'public'|'picker'|'preview'} [options.mode] Modo del mapa.
- * @param {string} options.tileUrl Plantilla de teselas (admite `{key}`).
- * @param {string} [options.attribution] Atribución visible del proveedor.
- * @param {string|null} [options.tileKey] Clave del proveedor, inyectada en `{key}`.
- * @param {number} [options.interval] Intervalo de polling en segundos.
- * @param {[number, number]} options.center Centro inicial `[lat, lng]`.
- * @param {number} options.zoom Zoom inicial.
- * @param {string|null} [options.endpoint] Endpoint JSON del modo público.
- * @param {{lat: number, lng: number, radiusKm: number}} [options.initial] Punto y
- *   radio iniciales del modo `preview` (D149).
- * @returns {Promise<object|null>} La instancia del mapa, o `null` si el
- *   contenedor se desconectó del DOM mientras se cargaba Leaflet.
+ * @param {HTMLElement} element Container with `data-map`.
+ * @param {object} [options] Configuration coming from `data-map-config`.
+ * @param {'public'|'picker'|'preview'} [options.mode] Map mode.
+ * @param {string} options.tileUrl Tile template (accepts `{key}`).
+ * @param {string} [options.attribution] Provider's visible attribution.
+ * @param {string|null} [options.tileKey] Provider key, injected into `{key}`.
+ * @param {number} [options.interval] Polling interval in seconds.
+ * @param {[number, number]} options.center Initial center `[lat, lng]`.
+ * @param {number} options.zoom Initial zoom.
+ * @param {string|null} [options.endpoint] JSON endpoint for public mode.
+ * @param {{lat: number, lng: number, radiusKm: number}} [options.initial] Initial point and
+ *   radius for `preview` mode (D149).
+ * @returns {Promise<object|null>} The map instance, or `null` if the
+ *   container was disconnected from the DOM while Leaflet was loading.
  */
 export async function createOutageMap(element, options = {}) {
     const existing = instances.get(element);
@@ -280,26 +280,26 @@ export async function createOutageMap(element, options = {}) {
         return existing;
     }
 
-    // Import dinámico: Leaflet viaja en su propio chunk y solo lo descargan
-    // las páginas que muestran un mapa.
+    // Dynamic import: Leaflet ships in its own chunk and only the pages that show
+    // a map download it.
     const [{ default: L }] = await Promise.all([
         import('leaflet'),
         import('leaflet/dist/leaflet.css'),
     ]);
 
-    // El contenedor pudo desconectarse mientras bajaba el chunk.
+    // The container may have been disconnected while the chunk was downloading.
     if (!element.isConnected) {
         return null;
     }
 
-    // Otra llamada pudo terminar durante el await: no crear un mapa duplicado.
+    // Another call may have finished during the await: do not create a duplicate map.
     if (instances.has(element)) {
         return instances.get(element);
     }
 
-    // Un solo AbortController para los listeners de window/document y los
-    // fetch del adaptador. `polling` guarda el id del setInterval y
-    // `debounceTimer` el del setTimeout de move/zoom (Fase 3).
+    // A single AbortController for the window/document listeners and the
+    // adapter's fetches. `polling` stores the setInterval id and
+    // `debounceTimer` the setTimeout id for move/zoom (Phase 3).
     const controller = new AbortController();
     const baseIntervalMs = Math.max(1, Number(options.interval) || 30) * 1000;
     let polling = null;
@@ -314,7 +314,7 @@ export async function createOutageMap(element, options = {}) {
         attribution: options.attribution,
     }).addTo(map);
 
-    // FeatureGroup (no LayerGroup): agrega `getBounds()`, que usa fitToOutages.
+    // FeatureGroup (not LayerGroup): adds `getBounds()`, which fitToOutages uses.
     const outagesLayer = L.featureGroup().addTo(map);
 
     const pinIcon = L.divIcon({
@@ -323,8 +323,8 @@ export async function createOutageMap(element, options = {}) {
         iconSize: [16, 16],
     });
 
-    // Estado visible de la carga: oculto mientras todo responde bien y con
-    // un mensaje corto (textContent, nunca HTML) cuando falla.
+    // Visible loading state: hidden while everything responds well and shows a short
+    // message (textContent, never HTML) when it fails.
     const statusElement = document.createElement('p');
     statusElement.className = 'map-status';
     statusElement.setAttribute('role', 'status');
@@ -346,9 +346,9 @@ export async function createOutageMap(element, options = {}) {
         element.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
     }
 
-    // Un solo aviso de teselas por instancia y solo en el mapa público: es su
-    // contrato (M10). Si OSM falla en todas las teselas, no queremos un evento
-    // por cada una.
+    // A single tile notice per instance and only on the public map: that is its
+    // contract (M10). If OSM fails on all tiles, we do not want one event
+    // per tile.
     tileLayer.on('tileerror', () => {
         if (options.mode !== 'public' || !options.endpoint || tilesErrorEmitted) {
             return;
@@ -376,8 +376,8 @@ export async function createOutageMap(element, options = {}) {
         if (pin) {
             pin.setLatLng(selectedPoint);
         } else {
-            // Solo el picker elige un punto: en preview el pin es decorativo,
-            // no se arrastra ni emite `map:point-selected`.
+            // Only the picker chooses a point: in preview the pin is decorative,
+            // it is not dragged nor does it emit `map:point-selected`.
             const draggable = options.mode === 'picker';
 
             pin = L.marker(selectedPoint, { draggable, icon: pinIcon }).addTo(map);
@@ -386,17 +386,17 @@ export async function createOutageMap(element, options = {}) {
                 pin.on('dragend', () => {
                     const position = pin.getLatLng();
 
-                    // Mueve también el estado y la vista previa: sin esto el
-                    // círculo quedaba en el centro anterior.
+                    // Also moves the state and the preview: without this the
+                    // circle stayed at the previous center.
                     setSelectedPoint(position.lat, position.lng);
                     emit('map:point-selected', { lat: position.lat, lng: position.lng });
                 });
             }
         }
 
-        // Si ya había un radio elegido (slider antes del primer clic), el
-        // círculo se reubica en el punto nuevo: `drawRadiusPreview` no emite,
-        // así que no realimenta el ciclo de eventos (D147).
+        // If a radius was already chosen (slider before the first click), the
+        // circle is relocated to the new point: `drawRadiusPreview` does not emit,
+        // so it does not feed back into the event cycle (D147).
         if (lastRadiusKm !== null) {
             drawRadiusPreview(lastRadiusKm);
         }
@@ -419,19 +419,19 @@ export async function createOutageMap(element, options = {}) {
             return true;
         }
 
-        // Se firma el payload NORMALIZADO: un campo extra no fuerza un
-        // redibujo si lo público no cambió.
+        // The NORMALIZED payload is signed: an extra field does not force a
+        // redraw if the public data did not change.
         const normalized = outages.map(normalizeOutage);
         const signature = JSON.stringify(normalized);
 
-        // Si el payload no cambió no se redibuja: evita cerrar el popup
-        // abierto en cada poll (los círculos se recreaban idénticos).
+        // If the payload did not change, it is not redrawn: this avoids closing the
+        // open popup on every poll (the circles would be recreated identically).
         if (signature === lastOutagesSignature) {
             return false;
         }
 
-        // Si el corte cuyo popup estaba abierto sigue en el payload, se
-        // reabre después del redibujo (el popup muere con su círculo).
+        // If the outage whose popup was open is still in the payload, the popup
+        // reopens after the redraw (the popup dies with its circle).
         const reopenId = openPopupId;
 
         lastOutagesSignature = signature;
@@ -448,9 +448,9 @@ export async function createOutageMap(element, options = {}) {
                 return;
             }
 
-            // Un id nulo o repetido rompería la igualdad entre `count` y
-            // `outages`: `circlesById` pisa la entrada y el círculo anterior
-            // queda huérfano. Se descarta antes de dibujar.
+            // A null or duplicate id would break the equality between `count` and
+            // `outages`: `circlesById` overwrites the entry and the previous circle
+            // is orphaned. It is discarded before drawing.
             if (outage.id === null || circlesById.has(String(outage.id))) {
                 return;
             }
@@ -464,8 +464,8 @@ export async function createOutageMap(element, options = {}) {
                 openPopupId = id;
                 stopPopupTicker();
 
-                // El restante cambia con el reloj, no con los datos: se
-                // recalcula acá mientras el popup esté abierto.
+                // The remaining time changes with the clock, not with the data: it is
+                // recalculated here while the popup is open.
                 if (outage.duration_type === 'until_closed') {
                     return;
                 }
@@ -499,9 +499,9 @@ export async function createOutageMap(element, options = {}) {
         return true;
     }
 
-    // Vista previa del radio: se dibuja sobre el punto elegido o, mientras no
-    // haya punto, sobre el centro del mapa (REQ-03.4). No emite: el eco lo
-    // controla `setRadiusPreview` (D147).
+    // Radius preview: drawn over the chosen point or, while there is no
+    // point, over the map center (REQ-03.4). It does not emit: the echo is
+    // controlled by `setRadiusPreview` (D147).
     function drawRadiusPreview(km) {
         const kilometers = Number(km);
 
@@ -513,8 +513,8 @@ export async function createOutageMap(element, options = {}) {
 
         const center = selectedPoint ?? map.getCenter();
 
-        // El mismo estilo de los cortes (tokens) con trazo punteado para
-        // distinguir la vista previa.
+        // The same outage style (tokens) with a dotted stroke to
+        // distinguish the preview.
         if (previewCircle) {
             previewCircle.setLatLng(center).setRadius(kmToMeters(kilometers));
         } else {
@@ -526,8 +526,8 @@ export async function createOutageMap(element, options = {}) {
         }
     }
 
-    // Notificación adaptador → UI (con burbuja): Alpine la escucha, el
-    // adaptador no (evita el eco).
+    // Adapter → UI notification (with bubble): Alpine listens to it, the
+    // adapter does not (avoids the echo).
     function setRadiusPreview(km) {
         drawRadiusPreview(km);
 
@@ -536,9 +536,9 @@ export async function createOutageMap(element, options = {}) {
         }
     }
 
-    // Comandos UI → adaptador (silenciosos): si re-emitieran, el ciclo
-    // Alpine → adaptador → evento → Alpine se realimentaría (D147). El
-    // cleanup va con el mismo AbortController del adaptador.
+    // UI → adapter commands (silent): if they re-emitted, the
+    // Alpine → adapter → event → Alpine cycle would feed back (D147). The
+    // cleanup uses the adapter's same AbortController.
     element.addEventListener('map:set-point', (event) => {
         setSelectedPoint(event.detail.lat, event.detail.lng);
     }, { signal: controller.signal });
@@ -547,10 +547,10 @@ export async function createOutageMap(element, options = {}) {
         drawRadiusPreview(event.detail.km);
     }, { signal: controller.signal });
 
-    // Modo preview (M09, D149): centra el mapa en el punto del corte y dibuja
-    // el pin y el círculo del radio SIN interacción de elección: no hay handler
-    // de clic, el pin no se arrastra y no se emite `map:point-selected`. El
-    // slider mueve el círculo con el comando silencioso `map:set-radius`.
+    // Preview mode (M09, D149): centers the map on the outage point and draws
+    // the pin and the radius circle WITHOUT choice interaction: there is no click handler,
+    // the pin is not dragged and `map:point-selected` is not emitted. The
+    // slider moves the circle with the silent `map:set-radius` command.
     if (options.mode === 'preview' && options.initial) {
         const initialLat = Number(options.initial.lat);
         const initialLng = Number(options.initial.lng);
@@ -590,9 +590,9 @@ export async function createOutageMap(element, options = {}) {
         statusElement.textContent = '';
     }
 
-    // Un solo fetch por vez (`isFetching`) y ninguno con la pestaña oculta ni
-    // durante el backoff de un 429. El bbox se arma SIEMPRE con los bounds
-    // del momento del fetch.
+    // One fetch at a time (`isFetching`) and none while the tab is hidden or
+    // during a 429 backoff. The bbox is ALWAYS built from the bounds
+    // at the time of the fetch.
     async function reloadOutages(force = false) {
         if (controller.signal.aborted || document.hidden || isFetching || (!force && Date.now() < backoffUntil)) {
             return;
@@ -636,7 +636,7 @@ export async function createOutageMap(element, options = {}) {
             }
 
             emit('map:outages-error', { status: error.status ?? null, retryAfterMs });
-            showStatus('No se pudieron cargar los cortes. Reintentando…');
+            showStatus('Could not load outages. Retrying…');
         } finally {
             isFetching = false;
         }
@@ -647,8 +647,8 @@ export async function createOutageMap(element, options = {}) {
         debounceTimer = setTimeout(reloadOutages, 300);
     }
 
-    // Polling solo en modo público y con endpoint (REQ-10): sin endpoint no
-    // hay a quién preguntar. Un fetch inmediato pinta el primer estado.
+    // Polling only in public mode and with an endpoint (REQ-10): without an endpoint
+    // there is nobody to ask. An immediate fetch paints the first state.
     if (options.mode === 'public' && options.endpoint) {
         map.on('moveend zoomend', scheduleReload);
 
@@ -679,8 +679,8 @@ export async function createOutageMap(element, options = {}) {
         setRadiusPreview,
         fitToOutages,
         invalidateSize,
-        // Pedido por el usuario: ignora el backoff del 429 (F12); el polling
-        // automático lo sigue respetando.
+        // Requested by the user: ignores the 429 backoff (F12); automatic polling
+        // still respects it.
         reload: () => reloadOutages(true),
         destroy,
     };
@@ -691,9 +691,9 @@ export async function createOutageMap(element, options = {}) {
 }
 
 /**
- * Destruye el mapa asociado a un contenedor, si existe.
+ * Destroys the map associated with a container, if it exists.
  *
- * @param {HTMLElement} element Contenedor del mapa.
+ * @param {HTMLElement} element Map container.
  */
 export function destroyMap(element) {
     const instance = instances.get(element);
@@ -705,6 +705,6 @@ export function destroyMap(element) {
     instance.destroy();
 }
 
-// Formateadores puros (sin Leaflet): la lista accesible de la página usa los
-// mismos textos que el popup en vez de duplicarlos.
+// Pure formatters (no Leaflet): the page's accessible list uses the
+// same texts as the popup instead of duplicating them.
 export { describeRemaining, formatDate, formatRadius };

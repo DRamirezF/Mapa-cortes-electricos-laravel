@@ -12,7 +12,7 @@ class PublicMapTest extends TestCase
 {
     use ReadsMapConfig;
 
-    /** PM-01: /mapa es una ruta pública GET con nombre y renderiza su vista. */
+    /** PM-01: /map is a public GET route with a name, and renders its view. */
     public function test_the_map_page_is_a_named_public_get_route(): void
     {
         $route = Route::getRoutes()->getByName('outages.map');
@@ -28,7 +28,7 @@ class PublicMapTest extends TestCase
         $this->get('/mapa')->assertOk()->assertViewIs('outages.map');
     }
 
-    /** PM-02: la navbar marca la página actual y solo ella. */
+    /** PM-02: the navbar marks the current page and only that one. */
     public function test_the_navigation_marks_the_current_page(): void
     {
         $mapHref = preg_quote(url('/mapa'), '/');
@@ -43,7 +43,7 @@ class PublicMapTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/<a href="'.$mapHref.'"[^>]*aria-current="page"/', $home);
     }
 
-    /** PM-08: los títulos de pestaña siguen D73. */
+    /** PM-08: the tab titles follow D73. */
     public function test_the_tab_titles_follow_the_convention(): void
     {
         $this->get('/')
@@ -52,10 +52,10 @@ class PublicMapTest extends TestCase
 
         $this->get('/mapa')
             ->assertOk()
-            ->assertSee('<title>Mapa · '.config('app.name').'</title>', false);
+            ->assertSee('<title>Map · '.config('app.name').'</title>', false);
     }
 
-    /** PM-09: el mapa declara su altura por clase, nunca por style inline. */
+    /** PM-09: the map declares its height by class, never by inline style. */
     public function test_the_maps_declare_their_height_with_classes(): void
     {
         $pages = ['/' => 'h-80 md:h-96', '/mapa' => 'h-[60dvh]'];
@@ -68,13 +68,13 @@ class PublicMapTest extends TestCase
         }
     }
 
-    /** PM-10: regiones accesibles del panel (contador live, lista oculta, noscript). */
+    /** PM-10: accessible regions of the panel (live counter, hidden list, noscript). */
     public function test_the_map_panel_exposes_the_accessible_status_regions(): void
     {
         $response = $this->get('/mapa')->assertOk();
 
         $response
-            ->assertSee('aria-label="Mapa de cortes eléctricos"', false)
+            ->assertSee('aria-label="Power outage map"', false)
             ->assertSee('<noscript>', false)
             ->assertSee('data-map-list-section', false);
 
@@ -86,34 +86,34 @@ class PublicMapTest extends TestCase
         $this->assertStringContainsString('data-map-list-section hidden', $html);
     }
 
-    /** PM-03: la portada tiene hero, pasos numerados y mapa público. */
+    /** PM-03: the landing page has a hero, numbered steps and the public map. */
     public function test_the_home_shows_the_hero_the_steps_and_the_public_map(): void
     {
         $this->get('/')
             ->assertOk()
             ->assertViewIs('welcome')
-            ->assertSee('Cómo funciona')
+            ->assertSee('How it works')
             ->assertSeeInOrder(['01', '02', '03'])
-            ->assertSee('Mira los cortes activos')
+            ->assertSee('Check active outages')
             ->assertSee('data-map="public"', false)
-            ->assertSee('aria-label="Mapa de cortes eléctricos"', false)
+            ->assertSee('aria-label="Power outage map"', false)
             ->assertSee('<noscript>', false)
-            ->assertSee('necesitan JavaScript')
+            ->assertSee('need JavaScript')
             ->assertDontSee('flex flex-col justify-center');
     }
 
-    /** PM-11: la portada enlaza a la página completa del mapa. */
+    /** PM-11: the landing page links to the full map page. */
     public function test_the_home_links_to_the_full_map_page(): void
     {
         $html = $this->get('/')->assertOk()->getContent();
 
         $this->assertMatchesRegularExpression(
-            '/<a href="'.preg_quote(url('/mapa'), '/').'"[^>]*>\s*Ver el mapa completo/',
+            '/<a href="'.preg_quote(url('/mapa'), '/').'"[^>]*>\s*View the full map/',
             $html,
         );
     }
 
-    /** PM-04: el intervalo de polling sale de configuración en ambas páginas (L200). */
+    /** PM-04: the polling interval comes from config on both pages (L200). */
     public function test_the_polling_interval_comes_from_configuration_on_both_pages(): void
     {
         config(['map.poll_interval' => 97]);
@@ -125,7 +125,7 @@ class PublicMapTest extends TestCase
         }
     }
 
-    /** PM-05: las páginas públicas no filtran datos del usuario ni estado de Livewire. */
+    /** PM-05: public pages do not leak user data or Livewire state. */
     public function test_the_public_pages_do_not_leak_user_data(): void
     {
         $user = User::factory()->make([
@@ -144,7 +144,7 @@ class PublicMapTest extends TestCase
         }
     }
 
-    /** PM-06: las vistas y scripts de M10 no emiten HTML crudo (S02). */
+    /** PM-06: the M10 views and scripts do not emit raw HTML (S02). */
     public function test_the_map_views_and_scripts_do_not_emit_raw_html(): void
     {
         $views = [
@@ -167,8 +167,8 @@ class PublicMapTest extends TestCase
         );
 
         foreach ($scripts as $script) {
-            // La guarda es sobre CÓDIGO, no sobre prosa: un comentario que
-            // advierte «nunca innerHTML» no debe hacer fallar el test (F22).
+            // The guard checks CODE, not prose: a comment that
+            // warns «never innerHTML» must not make the test fail (F22).
             $source = (string) file_get_contents($script);
             $source = (string) preg_replace('~/\*.*?\*/~s', '', $source);
             $source = (string) preg_replace('~^\s*//.*$~m', '', $source);
@@ -179,7 +179,7 @@ class PublicMapTest extends TestCase
         }
     }
 
-    /** PM-07: el endpoint del mapa se inyecta según exista la ruta de la API (D87). */
+    /** PM-07: the map endpoint is injected depending on whether the API route exists (D87). */
     public function test_the_map_endpoint_is_injected_only_when_the_api_route_exists(): void
     {
         $expected = Route::has('api.v1.outages.index')
