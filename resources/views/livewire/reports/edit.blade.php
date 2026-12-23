@@ -14,7 +14,9 @@
 
     {{-- No map here (D148): the location is never edited (L136). --}}
     <form wire:submit="update" class="flex flex-col gap-5">
-        <div class="flex flex-col gap-1.5">
+        {{-- Radius: deferred model (T20, never .live) and an Alpine-only preview
+             (D173): the label follows the slider without a request. --}}
+        <div class="flex flex-col gap-1.5" x-data="{ radius: {{ $this->form->radius_km }} }">
             <label for="form.radius_km" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Radio</label>
             <input
                 id="form.radius_km"
@@ -23,7 +25,9 @@
                 max="{{ $maxRadius }}"
                 step="{{ $minRadius }}"
                 wire:model="form.radius_km"
+                x-on:input="radius = Number($event.target.value)"
                 class="w-full accent-accent">
+            <span data-radius-value x-text="radius.toLocaleString('es', { maximumFractionDigits: 1 }) + ' km'" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">{{ $this->form->radius_km }} km</span>
             <span class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Radio reportado: <x-radius :meters="$this->outage->radius_m" /></span>
             @error('form.radius_km')
                 <p id="form.radius_km-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
@@ -50,25 +54,29 @@
                 <x-time :value="$this->previewExpiresAt()" />
             </div>
 
-            {{-- hours is a signed delta here (D24): the Action applies it to the stored expiry. --}}
+            {{-- hours is a signed delta here (D24): the Action applies it to the
+                 stored expiry, while this label shows the accumulated result. --}}
             @if ($this->form->duration_type === 'fixed')
+                <p class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Quedan {{ $this->previewRemainingHours() }} h</p>
+
+                {{-- Three groups for the responsive wrap: down, up and reset apart. --}}
                 <div class="flex flex-wrap items-center gap-2">
-                    <x-button wire:click="adjust(-12)" wire:loading.attr="disabled" wire:target="adjust(-12)" :disabled="! $this->canAdd(-12)">−12 h</x-button>
-                    <x-button wire:click="adjust(-6)" wire:loading.attr="disabled" wire:target="adjust(-6)" :disabled="! $this->canAdd(-6)">−6 h</x-button>
-                    <x-button wire:click="adjust(-1)" wire:loading.attr="disabled" wire:target="adjust(-1)" :disabled="! $this->canAdd(-1)">−1 h</x-button>
-                    <x-button wire:click="adjust(1)" wire:loading.attr="disabled" wire:target="adjust(1)" :disabled="! $this->canAdd(1)">+1 h</x-button>
-                    <x-button wire:click="adjust(6)" wire:loading.attr="disabled" wire:target="adjust(6)" :disabled="! $this->canAdd(6)">+6 h</x-button>
-                    <x-button wire:click="adjust(12)" wire:loading.attr="disabled" wire:target="adjust(12)" :disabled="! $this->canAdd(12)">+12 h</x-button>
-                    <x-button variant="secondary" wire:click="resetHours" wire:loading.attr="disabled" wire:target="resetHours">Borrar</x-button>
+                    <div class="flex items-center gap-2">
+                        <x-button wire:click="adjust(-12)" wire:loading.attr="disabled" wire:target="adjust(-12)" :disabled="! $this->canAdd(-12)">−12 h</x-button>
+                        <x-button wire:click="adjust(-6)" wire:loading.attr="disabled" wire:target="adjust(-6)" :disabled="! $this->canAdd(-6)">−6 h</x-button>
+                        <x-button wire:click="adjust(-1)" wire:loading.attr="disabled" wire:target="adjust(-1)" :disabled="! $this->canAdd(-1)">−1 h</x-button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <x-button wire:click="adjust(1)" wire:loading.attr="disabled" wire:target="adjust(1)" :disabled="! $this->canAdd(1)">+1 h</x-button>
+                        <x-button wire:click="adjust(6)" wire:loading.attr="disabled" wire:target="adjust(6)" :disabled="! $this->canAdd(6)">+6 h</x-button>
+                        <x-button wire:click="adjust(12)" wire:loading.attr="disabled" wire:target="adjust(12)" :disabled="! $this->canAdd(12)">+12 h</x-button>
+                    </div>
+                    <x-button variant="secondary" wire:click="resetHours" wire:loading.attr="disabled" wire:target="resetHours">Reiniciar</x-button>
                 </div>
 
-                <x-field
-                    name="form.hours"
-                    label="Ajuste de horas"
-                    type="number"
-                    wire:model="form.hours"
-                    min="{{ -$maxHours }}"
-                    max="{{ $maxHours }}" />
+                @error('form.hours')
+                    <p id="form.hours-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
+                @enderror
             @else
                 {{-- Without the numeric field the error still has to be visible (REQ-04.5). --}}
                 @error('form.hours')

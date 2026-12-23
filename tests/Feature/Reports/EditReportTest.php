@@ -159,6 +159,53 @@ final class EditReportTest extends TestCase
         $this->assertNotNull($outage->closed_at);
     }
 
+    public function test_the_accumulated_hours_are_shown_from_the_preview(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->create(['expires_at' => now()->addHours(6)]);
+
+        $component = Livewire::actingAs($user)->test(Edit::class, ['outage' => $outage]);
+
+        // The label shows the stored expiry plus the delta, in whole hours.
+        $this->assertSame(6, $component->instance()->previewRemainingHours());
+        $component->assertSee('Quedan 6 h');
+
+        $component->call('adjust', 6);
+
+        $this->assertSame(12, $component->instance()->previewRemainingHours());
+        $component->assertSee('Quedan 12 h');
+    }
+
+    public function test_the_hours_delta_resets_after_saving(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->create();
+
+        Livewire::actingAs($user)
+            ->test(Edit::class, ['outage' => $outage])
+            ->call('adjust', 3)
+            ->assertSet('form.hours', 3)
+            ->call('update')
+            ->assertHasNoErrors()
+            // The delta is spent: the counter starts again from the saved expiry.
+            ->assertSet('form.hours', 0);
+    }
+
+    public function test_the_radius_label_follows_the_slider(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->create(['radius_m' => 2500]);
+
+        // Without a browser there is no Alpine: the markup is what we can check.
+        Livewire::actingAs($user)
+            ->test(Edit::class, ['outage' => $outage])
+            ->assertSeeHtml('x-data="{ radius: 2.5 }"')
+            ->assertSeeHtml('x-on:input')
+            ->assertSeeHtml('x-text')
+            // The slider preview never asks the server (T20).
+            ->assertDontSeeHtml('wire:model.live="form.radius_km"');
+    }
+
     public function test_the_counter_keeps_hours_within_the_ceiling_and_the_floor(): void
     {
         $user = User::factory()->create();

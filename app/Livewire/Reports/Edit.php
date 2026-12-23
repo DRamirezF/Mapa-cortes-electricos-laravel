@@ -88,6 +88,22 @@ final class Edit extends Component
     }
 
     /**
+     * Whole hours left from now to the preview, clamped between one and the
+     * 72-hour ceiling: the counter shows accumulated hours while the delta
+     * underneath stays signed (D24, D151). The ceiling is counted from
+     * created_at, never from now.
+     */
+    #[Computed]
+    public function previewRemainingHours(): int
+    {
+        $ceiling = $this->outage->created_at->addHours(OutageRules::MAX_HOURS);
+        $expiresAt = $this->previewExpiresAt()->min($ceiling);
+        $seconds = $expiresAt->getTimestamp() - now()->toImmutable()->getTimestamp();
+
+        return max(1, (int) ceil($seconds / 3600));
+    }
+
+    /**
      * Whether a button for this delta may be enabled: the preview has to stay
      * in the future and under the ceiling (REQ-04.4). The server rejects it
      * anyway (the preview is only a preview).
@@ -142,6 +158,10 @@ final class Edit extends Component
             throw $exception;
         }
 
+        // The saved delta is spent: the counter starts again from the stored
+        // expiry and the next ± applies to the saved value, not the old one.
+        $this->form->hours = 0;
+
         // Invalidates the #[Computed] so the page shows the saved values.
         unset($this->outage);
         session()->flash('status', 'Reporte actualizado.');
@@ -171,7 +191,6 @@ final class Edit extends Component
         return view('livewire.reports.edit', [
             'minRadius' => OutageRules::MIN_RADIUS_KM,
             'maxRadius' => OutageRules::MAX_RADIUS_KM,
-            'maxHours' => OutageRules::MAX_HOURS,
             'maxDescription' => OutageRules::MAX_DESCRIPTION,
         ]);
     }

@@ -38,6 +38,11 @@
                                 Reportado <x-time :value="$outage->created_at" />
                             </p>
 
+                            {{-- Only a report that can still be edited links to the edit page. --}}
+                            @if ($outage->effectiveStatus() === \App\Enums\OutageStatus::Active)
+                                <a href="{{ route('reports.edit', $outage) }}" class="inline-flex items-center justify-center rounded-[var(--radius)] border border-border bg-bg px-4 py-2 text-sm font-medium text-text transition hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Editar</a>
+                            @endif
+
                             @if ($outage->effectiveStatus() !== \App\Enums\OutageStatus::Closed)
                                 <div class="flex items-center gap-2">
                                     <x-button wire:click="close('{{ $outage->id }}')" wire:loading.attr="disabled" wire:loading.remove wire:target="close('{{ $outage->id }}')" variant="secondary">La electricidad ha vuelto</x-button>

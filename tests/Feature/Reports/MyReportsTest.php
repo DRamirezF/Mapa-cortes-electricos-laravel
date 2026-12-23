@@ -166,6 +166,21 @@ final class MyReportsTest extends TestCase
         $this->assertNull($outage->closed_at);
     }
 
+    public function test_the_edit_link_only_appears_for_active_reports(): void
+    {
+        $user = User::factory()->create();
+
+        $active = Outage::factory()->for($user)->active()->create();
+        $expired = Outage::factory()->for($user)->expired()->create();
+        $closed = Outage::factory()->for($user)->closed()->create();
+
+        Livewire::actingAs($user)
+            ->test(Index::class)
+            ->assertSeeHtml('href="'.route('reports.edit', $active).'"')
+            ->assertDontSeeHtml('href="'.route('reports.edit', $expired).'"')
+            ->assertDontSeeHtml('href="'.route('reports.edit', $closed).'"');
+    }
+
     public function test_a_user_cannot_close_another_users_report(): void
     {
         $owner = User::factory()->create();
