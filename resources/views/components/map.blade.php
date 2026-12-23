@@ -36,6 +36,12 @@
             'radiusKm' => (float) $radiusKm,
         ];
     }
+
+    // El texto para lectores de pantalla describe lo que el modo permite: en
+    // preview el mapa es de solo lectura (D177), no hay nada que elegir.
+    $srText = $mode === 'preview'
+        ? 'Mapa de solo lectura: muestra la ubicación del corte y el área del radio.'
+        : 'Mapa interactivo de cortes eléctricos. Usa el teclado o el mouse sobre el mapa.';
 @endphp
 
 <div
@@ -45,5 +51,5 @@
     data-map-config="{{ json_encode($mapConfig) }}"
     aria-label="Mapa de cortes eléctricos"
 >
-    <span class="sr-only">Mapa interactivo de cortes eléctricos. Usa el teclado o el mouse sobre el mapa.</span>
+    <span class="sr-only">{{ $srText }}</span>
 </div>

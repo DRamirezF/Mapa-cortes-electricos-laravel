@@ -244,7 +244,7 @@ final class EditReportTest extends TestCase
             ->assertSet('form.hours', 0);
     }
 
-    public function test_the_radius_label_follows_the_slider(): void
+    public function test_the_radius_preview_renders_the_alpine_markup(): void
     {
         $user = User::factory()->create();
         $outage = Outage::factory()->for($user)->create(['radius_m' => 2500]);
