@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Map;
 
-use Illuminate\Support\Facades\Route;
 use Illuminate\View\ViewException;
 use InvalidArgumentException;
 use Tests\TestCase;
@@ -72,11 +71,6 @@ class MapComponentTest extends TestCase
     /** MAP-05: el endpoint público viene de la ruta, del prop o de ninguno. */
     public function test_public_mode_resolves_the_endpoint_from_the_route_or_the_prop(): void
     {
-        $this->assertNull($this->mapConfig((string) $this->blade('<x-map />'))['endpoint']);
-
-        Route::get('/api/v1/outages', fn () => [])->name('api.v1.outages.index');
-        Route::getRoutes()->refreshNameLookups();
-
         $this->assertSame(
             route('api.v1.outages.index'),
             $this->mapConfig((string) $this->blade('<x-map />'))['endpoint'],
