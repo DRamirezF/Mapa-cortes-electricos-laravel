@@ -12,19 +12,22 @@
         <p id="close-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-3 py-2 text-sm text-text">{{ $message }}</p>
     @enderror
 
-    {{-- Read-only preview of the report (D148, D165 reopened): the location is
-         never edited (L136), so the map only centers on the report and draws its
-         radius. The slider below moves the circle through the silent command
-         `map:set-radius` without a request; the pin never moves. --}}
-    <x-map
-        mode="preview"
-        x-ref="map"
-        :lat="$this->outage->lat"
-        :lng="$this->outage->lng"
-        :radiusKm="$this->form->radius_km"
-        class="h-72" />
+    {{-- Desktop: map on the left, form panel on the right; stacked on mobile.
+         The map keeps wire:ignore and one instance (WeakMap) across layouts. --}}
+    <div class="grid gap-6 lg:grid-cols-2">
+        {{-- Read-only preview of the report (D148, D165 reopened): the location is
+             never edited (L136), so the map only centers on the report and draws its
+             radius. The slider below moves the circle through the silent command
+             `map:set-radius` without a request; the pin never moves. --}}
+        <x-map
+            mode="preview"
+            x-ref="map"
+            :lat="$this->outage->lat"
+            :lng="$this->outage->lng"
+            :radiusKm="$this->form->radius_km"
+            class="h-80 lg:h-full min-h-80" />
 
-    <form wire:submit="update" class="flex flex-col gap-5">
+        <form wire:submit="update" class="flex flex-col gap-5">
         {{-- Radius: deferred model (T20, never .live) and an Alpine-only preview
              (D173): the label follows the slider without a request, and the
              circle follows it through `map:set-radius`. --}}
@@ -74,14 +77,15 @@
                 </div>
 
                 {{-- Three groups for the responsive wrap: down, up and reset apart.
-                     Each group is nowrap, so the wrap only breaks between groups. --}}
+                     Each group is a 3-column grid so its buttons share one width;
+                     the wrap only breaks between groups. --}}
                 <div class="flex flex-wrap items-center gap-2">
-                    <div class="flex shrink-0 items-center gap-2">
+                    <div class="grid shrink-0 grid-cols-3 gap-2">
                         <x-button wire:click="adjust(-12)" wire:loading.attr="disabled" wire:target="adjust(-12)" :disabled="! $this->canAdd(-12)">−12 h</x-button>
                         <x-button wire:click="adjust(-6)" wire:loading.attr="disabled" wire:target="adjust(-6)" :disabled="! $this->canAdd(-6)">−6 h</x-button>
                         <x-button wire:click="adjust(-1)" wire:loading.attr="disabled" wire:target="adjust(-1)" :disabled="! $this->canAdd(-1)">−1 h</x-button>
                     </div>
-                    <div class="flex shrink-0 items-center gap-2">
+                    <div class="grid shrink-0 grid-cols-3 gap-2">
                         <x-button wire:click="adjust(1)" wire:loading.attr="disabled" wire:target="adjust(1)" :disabled="! $this->canAdd(1)">+1 h</x-button>
                         <x-button wire:click="adjust(6)" wire:loading.attr="disabled" wire:target="adjust(6)" :disabled="! $this->canAdd(6)">+6 h</x-button>
                         <x-button wire:click="adjust(12)" wire:loading.attr="disabled" wire:target="adjust(12)" :disabled="! $this->canAdd(12)">+12 h</x-button>
@@ -122,4 +126,5 @@
             </x-button>
         </div>
     </form>
+    </div>
 </div>

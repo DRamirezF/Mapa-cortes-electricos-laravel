@@ -21,7 +21,7 @@
             <a href="{{ route('reports.create') }}" data-empty-cta class="inline-flex items-center justify-center rounded-[var(--radius)] border border-accent bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Crear reporte</a>
         </x-card>
     @else
-        <ul class="mt-2 flex flex-col gap-3">
+        <ul class="mt-2 flex max-w-4xl flex-col gap-3">
             @foreach ($this->outages as $outage)
                 {{-- Stable key by model id: the morph updates the right row when one is removed (LW-03). --}}
                 <li wire:key="outage-{{ $outage->id }}" data-outage-row>
@@ -39,17 +39,18 @@
                             </p>
                         </div>
 
-                        {{-- Both actions live together on the right; on mobile the
-                             block wraps under the report info, never mid-group. --}}
-                        <div class="flex flex-wrap items-center justify-end gap-2">
+                        {{-- Both actions live together on the right, aligned to the
+                             bottom; on mobile the block wraps under the report
+                             info, never mid-group. --}}
+                        <div class="flex flex-wrap items-end justify-end gap-2">
                             {{-- Only a report that can still be edited links to the edit page. --}}
                             @if ($outage->effectiveStatus() === \App\Enums\OutageStatus::Active)
-                                <a href="{{ route('reports.edit', $outage) }}" class="inline-flex items-center justify-center rounded-[var(--radius)] border border-border bg-bg px-4 py-2 text-sm font-medium text-text transition hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Editar</a>
+                                <a href="{{ route('reports.edit', $outage) }}" class="text-sm text-text-muted hover:text-text underline-offset-4 hover:underline">Editar</a>
                             @endif
 
                             @if ($outage->effectiveStatus() !== \App\Enums\OutageStatus::Closed)
                                 <div class="flex items-center gap-2">
-                                    <x-button wire:click="close('{{ $outage->id }}')" wire:loading.attr="disabled" wire:loading.remove wire:target="close('{{ $outage->id }}')" variant="primary">La electricidad ha vuelto</x-button>
+                                    <x-button wire:click="close('{{ $outage->id }}')" wire:loading.attr="disabled" wire:loading.remove wire:target="close('{{ $outage->id }}')" variant="secondary">La electricidad ha vuelto</x-button>
                                     <span wire:loading wire:target="close('{{ $outage->id }}')" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Cerrando…</span>
                                 </div>
                             @endif
@@ -59,7 +60,7 @@
             @endforeach
         </ul>
 
-        <div>
+        <div class="max-w-4xl">
             {{ $this->outages->links('components.pagination') }}
         </div>
     @endif

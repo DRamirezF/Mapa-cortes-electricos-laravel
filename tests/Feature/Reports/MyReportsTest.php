@@ -177,7 +177,11 @@ final class MyReportsTest extends TestCase
             ->assertSee('Editar')
             ->assertSee('La electricidad ha vuelto')
             ->assertSeeHtml('href="'.route('reports.edit', $outage).'"')
-            ->assertSeeHtml('wire:target="close(\''.$outage->id.'\')"');
+            // Edit is a text link, not a button.
+            ->assertSeeHtml('class="text-sm text-text-muted hover:text-text underline-offset-4 hover:underline">Editar</a>')
+            // Close keeps its per-row loading target and the secondary style.
+            ->assertSeeHtml('wire:target="close(\''.$outage->id.'\')"')
+            ->assertSeeHtml('border border-border bg-bg font-medium text-text hover:bg-accent-soft');
     }
 
     public function test_the_edit_link_only_appears_for_active_reports(): void

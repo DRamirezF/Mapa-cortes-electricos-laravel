@@ -53,6 +53,12 @@ final class EditReportTest extends TestCase
         // The container stays out of the morph: one map after re-render (T21).
         $this->assertStringContainsString('wire:ignore', $html);
 
+        // Desktop layout: map left, form right, with the map still a single
+        // container that fills its column.
+        $this->assertStringContainsString('lg:grid-cols-2', $html);
+        $this->assertStringContainsString('lg:h-full', $html);
+        $this->assertSame(1, substr_count($html, 'data-map="preview"'));
+
         // The slider moves the circle with the silent command, no request (T20).
         $this->assertStringContainsString('map:set-radius', $html);
         $this->assertStringNotContainsString('wire:model.live="form.radius_km"', $html);
