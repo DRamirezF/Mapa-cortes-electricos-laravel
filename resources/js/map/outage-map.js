@@ -314,7 +314,8 @@ export async function createOutageMap(element, options = {}) {
         attribution: options.attribution,
     }).addTo(map);
 
-    const outagesLayer = L.layerGroup().addTo(map);
+    // FeatureGroup (no LayerGroup): agrega `getBounds()`, que usa fitToOutages.
+    const outagesLayer = L.featureGroup().addTo(map);
 
     const pinIcon = L.divIcon({
         className: 'map-pin',
