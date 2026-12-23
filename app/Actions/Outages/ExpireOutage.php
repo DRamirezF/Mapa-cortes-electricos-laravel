@@ -20,8 +20,7 @@ final class ExpireOutage
     {
         // No transaction: it is a single statement.
         return Outage::query()
-            ->where('status', OutageStatus::Active)
-            ->where('expires_at', '<=', now())
+            ->due()
             ->update(['status' => OutageStatus::Expired]);
     }
 }
