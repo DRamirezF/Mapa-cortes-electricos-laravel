@@ -60,8 +60,8 @@ El seeder crea dos usuarios de ejemplo:
 | `demo@example.com` | `password` |
 
 `demo@example.com` (y sus cortes de ejemplo) solo existe en local y testing;
-`test@example.com` se crea en todos los entornos. El usuario demo viene con tres cortes:
-uno activo, uno «Hasta que lo cierre» y uno ya cerrado.
+`test@example.com` se crea en todos los entornos. El usuario demo viene con siete cortes:
+cinco activos, uno «Hasta que lo cierre» y uno ya cerrado.
 
 Entra en <http://localhost:8080/login>. También puedes crear tu propia cuenta en
 <http://localhost:8080/register>.

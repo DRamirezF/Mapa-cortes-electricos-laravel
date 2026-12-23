@@ -42,6 +42,6 @@ final class OutageFactoryTest extends TestCase
 
         $user = User::where('email', 'demo@example.com')->firstOrFail();
 
-        $this->assertSame(3, Outage::where('user_id', $user->id)->count());
+        $this->assertSame(7, Outage::where('user_id', $user->id)->count());
     }
 }
