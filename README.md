@@ -8,8 +8,7 @@ círculo (centro + radio en metros) con una duración: por horas o «Hasta que l
 - **Autenticación:** Laravel Fortify en modo headless con vistas Blade propias.
 - **Infraestructura:** Docker Compose (app PHP-FPM, Nginx, worker, scheduler, PostgreSQL, Redis).
 
-El proyecto se construye por módulos. Este README se actualiza con cada uno; hoy están
-cerrados la arquitectura, el entorno, el sistema de diseño (M07) y la autenticación (M02).
+El proyecto se construye por módulos y este README se actualiza con cada uno.
 El mapa público y los reportes llegan en los módulos siguientes.
 
 ## Requisitos previos
@@ -200,12 +199,9 @@ El resto de las variables está documentado en `.env.example`.
   una cuenta existe. Es consecuencia de pedir un registro claro con validación por campo;
   se mitiga con el límite de 5 intentos por minuto. El login, en cambio, no distingue email
   inexistente de contraseña incorrecta.
-- **Doble envío:** al enviar, `app.js` desactiva el botón y muestra «Enviando…» (D90, D92);
-  si la navegación no ocurre, se restaura a los 15 s. El servidor además mantiene el email
-  `unique` y el límite de 5/min, así que tampoco se duplican cuentas ni se escapa del límite.
-  Desde dos pestañas a la vez sigue siendo posible chocar con el índice (R7: error, nunca
-  cuenta duplicada).
-- `Secure` queda apagado en local (HTTP) a propósito.
+- **Doble envío:** el botón se desactiva al enviar (D90, D92) y el servidor mantiene el email
+  `unique` más el límite de 5/min; desde dos pestañas casi simultáneas puede haber un choque
+  con el índice, que devuelve error y nunca una cuenta duplicada (R7).
 
 ## Qué mejoraría con más tiempo
 
