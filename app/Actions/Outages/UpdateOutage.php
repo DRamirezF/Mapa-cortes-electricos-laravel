@@ -8,11 +8,13 @@ use App\Data\OutageUpdateData;
 use App\Enums\DurationType;
 use App\Models\Outage;
 use App\Models\User;
+use App\Support\OutageMapCache;
 use App\Support\OutageRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Edits an outage's radius, duration and description from an already
@@ -22,7 +24,7 @@ final class UpdateOutage
 {
     public function handle(User $user, Outage $outage, OutageUpdateData $data): Outage
     {
-        return DB::transaction(function () use ($user, $outage, $data): Outage {
+        $updated = DB::transaction(function () use ($user, $outage, $data): Outage {
             Gate::forUser($user)->authorize('update', $outage);
 
             // The row is locked and checked again: it may have expired
@@ -60,6 +62,23 @@ final class UpdateOutage
             // locked row).
             return Outage::withCoordinates()->findOrFail($locked->id);
         });
+
+        // After the commit, never inside.
+        $this->invalidateMap();
+
+        return $updated;
+    }
+
+    /**
+     * A cache failure must not turn a committed write into a 500.
+     */
+    private function invalidateMap(): void
+    {
+        try {
+            OutageMapCache::flush();
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**

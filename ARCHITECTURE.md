@@ -227,6 +227,14 @@ WHERE status = 'active'
 **Por qué.** Si el scheduler se cae dos horas, un corte vencido **nunca** se muestra como activo porque la lectura ya lo excluye. Cuando el scheduler vuelve, pone al día el estado guardado.
 **Alternativas descartadas.** Solo scheduler que marca `expired` (si se atrasa, aparecen vencidos como activos); job retrasado por reporte con `delay` (al editar la duración hay que cancelar y re-encolar, frágil).
 
+**Implementación (M05).**
+
+- **La lectura manda, el job persiste.** `active()` filtra `expires_at > now()` y `due()` es su complemento exacto sobre las filas `status = 'active'`: `expires_at <= now()`. El borde es a propósito asimétrico: en el instante exacto `expires_at == now()` el corte ya no se lee activo y sí vencido (`>` en `active()`, `<=` en `due()`), así que ninguna fila queda fuera de los dos scopes.
+- **El scheduler es respaldo, no la garantía.** `ExpireOutages` se registra cada minuto (`* * * * *`) con solapamiento acotado (`withoutOverlapping(10)`) y una sola instancia entre servidores (`onOneServer()`); el job es único con TTL acotado (`#[UniqueFor(300)]`). Los locks son higiene de infraestructura: aunque fallen, el `UPDATE` es idempotente y la lectura ya excluía el corte.
+- **`updated_at` registra la transición.** El `UPDATE` masivo pone `status = 'expired'` y Eloquent agrega `updated_at = now()` solo a las filas que matchearon; `expires_at`, `created_at` y `closed_at` no se tocan. La segunda corrida no matchea nada: no cambia ningún `updated_at` ni ningún estado.
+- **La etiqueta sale del estado efectivo.** `isActive()` / `effectiveStatus()` presentan como `Expired` un corte vencido aunque el job todavía no haya corrido; nunca se muestra «activo» leyendo `status` solo.
+
+
 ### ADR 04 — Reportes duplicados
 
 **Decisión.** Se permite la superposición y se avisa al usuario: al elegir el punto, si hay cortes activos que lo cubren, se muestra «Ya hay N cortes reportados en esta zona». La superposición translúcida comunica intensidad (más reportes = rojo más intenso).
