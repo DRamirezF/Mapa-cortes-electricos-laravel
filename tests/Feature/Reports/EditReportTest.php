@@ -70,7 +70,7 @@ final class EditReportTest extends TestCase
         $outage = Outage::factory()->for($user)->create([
             'radius_m' => 2500,
             'duration_type' => DurationType::Fixed,
-            'description' => 'Corte en el centro',
+            'description' => 'Outage in the center',
         ]);
 
         Livewire::actingAs($user)
@@ -80,9 +80,9 @@ final class EditReportTest extends TestCase
             ->assertSet('form.duration_type', 'fixed')
             // Editing works with a signed delta, so it starts at zero (D24).
             ->assertSet('form.hours', 0)
-            ->assertSet('form.description', 'Corte en el centro')
+            ->assertSet('form.description', 'Outage in the center')
             // Stored metres are shown through <x-radius>, not divided inline (D28).
-            ->assertSee('2,5 km');
+            ->assertSee('2.5 km');
     }
 
     public function test_editing_updates_radius_hours_and_description(): void
@@ -90,14 +90,14 @@ final class EditReportTest extends TestCase
         $user = User::factory()->create();
         $outage = Outage::factory()->for($user)->create([
             'radius_m' => 1000,
-            'description' => 'Corte viejo',
+            'description' => 'Old outage',
         ]);
         $originalExpiry = $outage->expires_at;
 
         Livewire::actingAs($user)
             ->test(Edit::class, ['outage' => $outage])
             ->set('form.radius_km', 2.5)
-            ->set('form.description', 'Corte nuevo')
+            ->set('form.description', 'New outage')
             ->call('adjust', 2)
             ->assertSet('form.hours', 2)
             ->call('update')
@@ -106,7 +106,7 @@ final class EditReportTest extends TestCase
         $outage->refresh();
 
         $this->assertSame(2500, $outage->radius_m);
-        $this->assertSame('Corte nuevo', $outage->description);
+        $this->assertSame('New outage', $outage->description);
         $this->assertTrue($outage->expires_at->equalTo($originalExpiry->addHours(2)));
     }
 
@@ -126,7 +126,7 @@ final class EditReportTest extends TestCase
         $component
             ->call('adjust', 70)
             ->call('update')
-            ->assertHasErrors(['form.hours' => 'La duración no puede superar las 72 horas desde la creación.']);
+            ->assertHasErrors(['form.hours' => 'The duration cannot exceed 72 hours from creation.']);
 
         $this->assertTrue($outage->refresh()->expires_at->equalTo($originalExpiry));
     }
@@ -146,7 +146,7 @@ final class EditReportTest extends TestCase
         $component
             ->call('adjust', -7)
             ->call('update')
-            ->assertHasErrors(['form.hours' => 'La nueva duración debe quedar en el futuro.']);
+            ->assertHasErrors(['form.hours' => 'The new duration must be in the future.']);
 
         $this->assertTrue($outage->refresh()->expires_at->equalTo($originalExpiry));
     }
@@ -163,9 +163,9 @@ final class EditReportTest extends TestCase
         $this->travel(2)->hours();
 
         $component
-            ->set('form.description', 'Cambio tardío')
+            ->set('form.description', 'Late change')
             ->call('update')
-            ->assertHasErrors(['form.hours' => 'Este corte ya venció y no se puede editar.']);
+            ->assertHasErrors(['form.hours' => 'This outage has already expired and cannot be edited.']);
 
         $outage->refresh();
 
@@ -199,12 +199,12 @@ final class EditReportTest extends TestCase
 
         // The label shows the stored expiry plus the delta, in whole hours.
         $this->assertSame(6, $component->instance()->previewRemainingHours());
-        $component->assertSee('Faltan 6 h');
+        $component->assertSee('6 h left');
 
         $component->call('adjust', 6);
 
         $this->assertSame(12, $component->instance()->previewRemainingHours());
-        $component->assertSee('Faltan 12 h');
+        $component->assertSee('12 h left');
     }
 
     public function test_the_accumulated_hours_stand_out_in_the_markup(): void
@@ -218,7 +218,7 @@ final class EditReportTest extends TestCase
         $component
             ->assertSeeHtml('data-hours-remaining')
             ->assertSeeHtml('text-lg font-semibold')
-            ->assertSee('Faltan 6 h');
+            ->assertSee('6 h left');
 
         // One reset control per breakpoint: the text link hides from lg, the
         // button hides below lg (max-lg:hidden cannot lose to inline-flex).
@@ -226,7 +226,7 @@ final class EditReportTest extends TestCase
             ->assertSeeHtml('hover:text-text lg:hidden"')
             ->assertSeeHtml('max-lg:hidden"');
 
-        $component->call('adjust', 6)->assertSee('Faltan 12 h');
+        $component->call('adjust', 6)->assertSee('12 h left');
     }
 
     public function test_the_hours_delta_resets_after_saving(): void
@@ -266,7 +266,7 @@ final class EditReportTest extends TestCase
 
         $component = Livewire::actingAs($user)->test(Edit::class, ['outage' => $outage]);
 
-        // The counter is a signed delta (D24) and "Borrar" returns it to zero.
+        // The counter is a signed delta (D24) and "Reset" returns it to zero.
         $component->call('adjust', 3)->assertSet('form.hours', 3);
         $component->call('resetHours')->assertSet('form.hours', 0);
 
@@ -289,7 +289,7 @@ final class EditReportTest extends TestCase
     }
 
     /**
-     * Extrae y decodifica el atributo data-map-config del HTML renderizado.
+     * Extract and decode the data-map-config attribute from the rendered HTML.
      *
      * @return array<string, mixed>
      */
@@ -297,7 +297,7 @@ final class EditReportTest extends TestCase
     {
         $this->assertSame(1, preg_match('/data-map-config="([^"]+)"/', $html, $matches));
 
-        // El navegador decodifica las entidades al leer dataset; acá se imita.
+        // The browser decodes entities when reading dataset; this mimics that.
         $payload = html_entity_decode($matches[1]);
 
         return json_decode($payload, true, flags: JSON_THROW_ON_ERROR);

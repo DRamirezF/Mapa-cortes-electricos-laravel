@@ -1,26 +1,26 @@
 #!/bin/sh
 set -e
 
-# app, worker y scheduler necesitan la misma APP_KEY. Si el entorno no la trae,
-# el primer contenedor que arranca la crea en un volumen compartido y los demás
-# la reutilizan (config/app.php lee este archivo).
+# app, worker and scheduler need the same APP_KEY. If the environment does not provide it,
+# the first container that starts creates it in a shared volume and the others
+# reuse it (config/app.php reads this file).
 key_file=/var/lib/app/app.key
 
 if [ -z "${APP_KEY}" ] && [ ! -s "$key_file" ]; then
     tmp_file=$(mktemp "$key_file.XXXXXX")
     php -r 'echo "base64:".base64_encode(random_bytes(32));' > "$tmp_file"
     chmod 644 "$tmp_file"
-    # ln es atómico y falla si el archivo ya existe: gana un solo contenedor.
+    # ln is atomic and fails if the file already exists: only one container wins.
     ln "$tmp_file" "$key_file" 2>/dev/null || true
     rm -f "$tmp_file"
 
     if [ ! -s "$key_file" ]; then
-        echo "[entrypoint] No se pudo crear APP_KEY en $key_file." >&2
+        echo "[entrypoint] Could not create APP_KEY in $key_file." >&2
         exit 1
     fi
 fi
 
-# En desarrollo se corre como root sobre volúmenes de Windows: aseguramos storage.
+# In development it runs as root on Windows volumes: we ensure storage.
 if [ "$(id -u)" = "0" ]; then
     mkdir -p /var/www/html/storage/framework/cache \
              /var/www/html/storage/framework/sessions \

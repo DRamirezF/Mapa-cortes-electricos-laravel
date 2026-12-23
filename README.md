@@ -1,181 +1,181 @@
-# Mapa de cortes eléctricos
+# Power outage map
 
-Aplicación Laravel para reportar y ver cortes eléctricos sobre un mapa. Un corte es un
-círculo (centro + radio en metros) con una duración: por horas o «Hasta que lo cierre».
+Laravel application to report and view power outages on a map. An outage is a
+circle (center + radius in meters) with a duration: by hours or "Until I close it".
 
-- **Backend:** PHP 8.4, Laravel 13, PostgreSQL 17 + PostGIS, Redis (sesiones, caché y colas).
+- **Backend:** PHP 8.4, Laravel 13, PostgreSQL 17 + PostGIS, Redis (sessions, cache and queues).
 - **Frontend:** Blade + Livewire 4 + Alpine.js, Tailwind CSS v4, Leaflet + OpenStreetMap.
-- **Autenticación:** Laravel Fortify en modo headless con vistas Blade propias.
-- **Infraestructura:** Docker Compose (app PHP-FPM, Nginx, worker, scheduler, PostgreSQL, Redis).
+- **Authentication:** Laravel Fortify in headless mode with custom Blade views.
+- **Infrastructure:** Docker Compose (PHP-FPM app, Nginx, worker, scheduler, PostgreSQL, Redis).
 
-El proyecto se construyó por módulos (12, de M00 a M11), cada uno con su rama y su pull
-request. El mapa público, las pantallas de reportes y la API JSON están implementados, y
-este README se cierra junto con la entrega.
+The project was built in modules (12, from M00 to M11), each with its own branch and pull
+request. The public map, the report screens and the JSON API are implemented, and
+this README is finalized together with the delivery.
 
-## Requisitos previos
+## Prerequisites
 
-- Docker Desktop con Docker Compose (Windows, macOS o Linux).
-- No hace falta PHP, Composer ni Node en el host: todo corre en contenedores.
+- Docker Desktop with Docker Compose (Windows, macOS or Linux).
+- PHP, Composer and Node are not needed on the host: everything runs in containers.
 
-## Puesta en marcha con Docker
+## Getting started with Docker
 
 ```powershell
 # PowerShell (Windows)
-# 1. Copiar el archivo de variables
+# 1. Copy the environment variables file
 Copy-Item .env.example .env
 
-# 2. Construir y levantar (desarrollo: código montado + herramientas de test)
+# 2. Build and start (development: mounted code + test tools)
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 
-# 3. Crear las tablas y los datos de ejemplo
+# 3. Create the tables and sample data
 docker compose exec app php artisan migrate --seed
 ```
 
 ```bash
-# bash (macOS, Linux o WSL)
+# bash (macOS, Linux or WSL)
 cp .env.example .env
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker compose exec app php artisan migrate --seed
 ```
 
-Abre <http://localhost:8080>.
+Open <http://localhost:8080>.
 
-- `docker-compose.dev.yml` monta el código como volumen y agrega las herramientas de test
-  (Pint, PHPStan); sin ese archivo se ejecuta la imagen de producción tal cual.
-- La `APP_KEY` no se configura a mano: en el primer arranque el entrypoint genera una y la
-  guarda en el volumen `app-key`, que comparten `app`, `worker` y `scheduler`.
-- El puerto 8080 lo publica el servicio `web` (Nginx) en `docker-compose.yml`.
-- PostGIS se habilita en `docker/postgres/init.sql` para las bases `mapa` y `testing`; sin esa
-  extensión la migración de `outages` falla (D125).
-- `up -d --build` es obligatorio después de tocar `resources/`, `composer.json` o el
-  `Dockerfile`: los assets compilados y `vendor` viven dentro de la imagen.
+- `docker-compose.dev.yml` mounts the code as a volume and adds the test tools
+  (Pint, PHPStan); without that file the production image runs as is.
+- The `APP_KEY` is not set by hand: on first start the entrypoint generates one and
+  stores it in the `app-key` volume, shared by `app`, `worker` and `scheduler`.
+- Port 8080 is published by the `web` service (Nginx) in `docker-compose.yml`.
+- PostGIS is enabled in `docker/postgres/init.sql` for the `mapa` and `testing` databases; without that
+  extension the `outages` migration fails (D125).
+- `up -d --build` is required after touching `resources/`, `composer.json` or the
+  `Dockerfile`: the compiled assets and `vendor` live inside the image.
 
-## Credenciales de demostración
+## Demo credentials
 
-El seeder crea dos usuarios de ejemplo:
+The seeder creates two sample users:
 
-| Email | Contraseña |
+| Email | Password |
 |---|---|
 | `test@example.com` | `password` |
 | `demo@example.com` | `password` |
 
-`demo@example.com` (y sus cortes de ejemplo) solo existe en local y testing;
-`test@example.com` se crea en todos los entornos. El usuario demo viene con siete cortes:
-cinco activos, uno «Hasta que lo cierre» y uno ya cerrado.
+`demo@example.com` (and its sample outages) only exists in local and testing;
+`test@example.com` is created in every environment. The demo user comes with seven outages:
+five active, one "Until I close it" and one already closed.
 
-Entra en <http://localhost:8080/login>. También puedes crear tu propia cuenta en
+Log in at <http://localhost:8080/login>. You can also create your own account at
 <http://localhost:8080/register>.
 
-## Comandos útiles
+## Useful commands
 
-Todos se ejecutan desde la raíz del repo, con el stack levantado:
+All of them run from the repo root, with the stack running:
 
 ```powershell
-docker compose exec app php artisan test              # suite completa (PHPUnit)
+docker compose exec app php artisan test              # full suite (PHPUnit)
 docker compose exec app php artisan test --filter=LoginTest
-docker compose exec app ./vendor/bin/pint --test      # estilo
-docker compose exec app ./vendor/bin/phpstan analyse   # análisis estático
+docker compose exec app ./vendor/bin/pint --test      # style
+docker compose exec app ./vendor/bin/phpstan analyse   # static analysis
 docker compose exec app composer check                # Pint + PHPStan + tests
 ```
 
-Los tests corren contra PostgreSQL real, en la base `testing` (nunca contra `mapa`),
-configurada en `phpunit.xml`.
+The tests run against a real PostgreSQL, in the `testing` database (never against `mapa`),
+configured in `phpunit.xml`.
 
-### Scheduler y colas
+### Scheduler and queues
 
-El contenedor `scheduler` corre `schedule:work` (despierta cada minuto) y el `worker` corre
-`queue:work` en bucle. Para probarlos a mano:
+The `scheduler` container runs `schedule:work` (wakes up every minute) and the `worker` runs
+`queue:work` in a loop. To try them by hand:
 
 ```powershell
-docker compose exec scheduler php artisan schedule:list             # tareas programadas y próxima ejecución
-docker compose exec scheduler php artisan schedule:run              # corre ahora las tareas pendientes (cortes vencidos: expires_at <= now())
-docker compose exec worker php artisan queue:work redis --once      # procesa un solo job de la cola
+docker compose exec scheduler php artisan schedule:list             # scheduled tasks and next run
+docker compose exec scheduler php artisan schedule:run              # run pending tasks now (expired outages: expires_at <= now())
+docker compose exec worker php artisan queue:work redis --once      # process a single job from the queue
 ```
 
-`schedule:list` muestra `App\Jobs\ExpireOutages` con `* * * * *`: la expiración de cortes
-vencidos (ADR 03). `schedule:run` encola el job y `queue:work --once` lo procesa; si el
-`worker` de fondo ya lo tomó, la cola está vacía y el comando termina sin imprimir nada.
+`schedule:list` shows `App\Jobs\ExpireOutages` with `* * * * *`: the expiration of
+expired outages (ADR 03). `schedule:run` queues the job and `queue:work --once` processes it; if the
+background `worker` has already taken it, the queue is empty and the command ends without printing anything.
 
-Si `schedule:run` responde `Skipping [...] because the command already ran on another
-server` es el lock de `onOneServer()`: el `schedule:work` de fondo corrió la tarea en ese
-mismo minuto. No es un error; se reintenta al minuto siguiente.
+If `schedule:run` responds `Skipping [...] because the command already ran on another
+server` it is the `onOneServer()` lock: the background `schedule:work` ran the task in that
+same minute. It is not an error; it is retried the next minute.
 
-### Migraciones y seeders
+### Migrations and seeders
 
 ```powershell
 docker compose exec app php artisan migrate --seed
 ```
 
-`migrate:fresh --seed` **borra todas las tablas y los datos** de la base de desarrollo y
-las vuelve a crear:
+`migrate:fresh --seed` **drops all tables and data** of the development database and
+recreates them:
 
 ```powershell
 docker compose exec app php artisan migrate:fresh --seed
 ```
 
-Hace falta, por ejemplo, tras un cambio de esquema (en M02 se quitó la tabla
-`password_reset_tokens` de la migración de `users`) o para volver a los datos de ejemplo.
+It is needed, for example, after a schema change (in M02 the
+`password_reset_tokens` table of the `users` migration) or to go back to the sample data.
 
-### Instalar un paquete nuevo
+### Installing a new package
 
-`composer.json` y `composer.lock` están montados, pero `vendor` vive en la imagen:
+`composer.json` and `composer.lock` are mounted, but `vendor` lives in the image:
 
 ```powershell
-docker compose exec app composer require <paquete>
+docker compose exec app composer require <package>
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 
-### Recursos del frontend
+### Frontend resources
 
-La imagen compila CSS y JS (`npm run build` en el Dockerfile, etapa `assets`), así que en
-Docker alcanza con `up -d --build`. Si tienes Node 22 en el host, también puedes correr
-`npm install` y `npm run build` localmente.
+The image compiles CSS and JS (`npm run build` in the Dockerfile, `assets` stage), so in
+Docker `up -d --build` is enough. If you have Node 22 on the host, you can also run
+`npm install` and `npm run build` locally.
 
-## Mapa
+## Map
 
-El mapa usa **Leaflet + teselas de OpenStreetMap**, sin clave. Hay dos páginas públicas:
+The map uses **Leaflet + OpenStreetMap tiles**, no key required. There are two public pages:
 
-- **`/` (home):** hero, «cómo funciona» y un panel con el mapa.
-- **`/mapa`:** el mapa público completo, con la lista y el detalle de cada corte.
+- **`/` (home):** hero, "how it works" and a panel with the map.
+- **`/mapa`:** the full public map, with the list and the detail of each outage.
 
-Los cortes activos se dibujan como círculos sobre el área visible: el adaptador consulta
-la API por el `bbox` de la ventana, hace polling con un intervalo configurable, lo pausa
-cuando la pestaña está oculta y recarga al mover o hacer zoom. El detalle se abre al hacer
-clic y la descripción se inserta como texto, nunca como HTML.
+Active outages are drawn as circles over the visible area: the adapter queries
+the API using the viewport `bbox`, polls at a configurable interval, pauses it
+when the tab is hidden, and reloads when panning or zooming. The detail opens on
+click and the description is inserted as text, never as HTML.
 
-Si en producción se usa un proveedor de teselas con clave, la clave se inyecta en runtime
-desde `config()` como atributo `data-*` (nunca como `VITE_*`, que la hornearía en la imagen)
-y se restringe por dominio y cuota. Ver ADR 05 en `ARCHITECTURE.md`.
+If a keyed tile provider is used in production, the key is injected at runtime
+from `config()` as a `data-*` attribute (never as `VITE_*`, which would bake it into the image)
+and restricted by domain and quota. See ADR 05 in `ARCHITECTURE.md`.
 
-## API JSON
+## JSON API
 
 ```
 GET /api/v1/outages?bbox=minLng,minLat,maxLng,maxLat
 ```
 
-Devuelve los cortes activos cuyo círculo intersecta el área visible (orden de coordenadas
-de PostGIS: longitud primero). Es pública y de solo lectura: no requiere autenticación,
-tiene límite de solicitudes por IP, caché breve y un tope de resultados. Nunca devuelve
-datos personales del autor.
+Returns the active outages whose circle intersects the visible area (PostGIS coordinate order
+longitude first). It is public and read-only: it requires no authentication,
+it has a per-IP request limit, a short cache and a results cap. It never returns
+the author's personal data.
 
 ```powershell
 curl.exe "http://localhost:8080/api/v1/outages?bbox=-58.45,-34.65,-58.30,-34.55"
 ```
 
-El contrato completo (parámetros, límites del `bbox`, esquema de respuesta y códigos
-`200`/`422`/`429`/`500`) está en [`docs/openapi.yaml`](docs/openapi.yaml), enlazado desde
-`ARCHITECTURE.md` §5. Ver ADR 07.
+The full contract (parameters, `bbox` limits, response schema and codes
+`200`/`422`/`429`/`500`) is in [`docs/openapi.yaml`](docs/openapi.yaml), linked from
+`ARCHITECTURE.md` §5. See ADR 07.
 
-## Funcionalidades opcionales
+## Optional features
 
-Ninguna: los extras (sección 10 del enunciado) se hacen solo con todo lo obligatorio en
-verde, y el alcance obligatorio ya está entregado.
+None: the extras (section 10 of the brief) are only done with everything mandatory
+passing, and the mandatory scope is already delivered.
 
-## Autenticación
+## Authentication
 
-Cinco rutas, declaradas en `routes/web.php` y nombradas:
+Five routes, declared in `routes/web.php` and named:
 
-| Método | URI | Nombre | Middleware |
+| Method | URI | Name | Middleware |
 |---|---|---|---|
 | GET | `/login` | `login` | `guest` |
 | POST | `/login` | `login.store` | `guest` + `throttle:login` |
@@ -183,100 +183,100 @@ Cinco rutas, declaradas en `routes/web.php` y nombradas:
 | POST | `/register` | `register.store` | `guest` + `throttle:register` + `EnsureEmailIsString` |
 | POST | `/logout` | `logout` | `auth` |
 
-La home (`GET /`) y el mapa (`GET /mapa`) son públicos. No hay rutas de passkeys, 2FA,
-confirmación de contraseña, recuperación de contraseña ni verificación de email.
+The home (`GET /`) and the map (`GET /mapa`) are public. There are no passkey, 2FA,
+password confirmation, password recovery or email verification routes.
 
-- **Vistas:** Blade con los componentes del sistema de diseño (`x-layouts.app`, `x-card`,
-  `x-field`, `x-button`), errores en línea en español, `autocomplete` correcto y sin
-  «recordarme».
-- **Límites:** 5 `POST` por minuto y por IP en login y en registro (el 6.º responde 429).
-  El límite es por IP a propósito: cambiar de email no lo esquiva.
-- **Sesiones:** guard `web` con sesiones en Redis (driver `redis`; `array` en tests). La
-  cookie es `HttpOnly` y `SameSite=Lax`; `Secure` sale de `SESSION_SECURE_COOKIE`.
-- **Registro:** la validación vive en `app/Actions/Fortify/CreateNewUser.php` (reglas en un
-  solo lugar, reutilizables fuera de HTTP) y los mensajes en `lang/es/validation.php`.
-- **Proxies:** `TRUSTED_PROXIES` va vacío por defecto, así que `X-Forwarded-For` se ignora
-  y no se puede falsear la IP para saltarse el límite.
+- **Views:** Blade with the design system components (`x-layouts.app`, `x-card`,
+  `x-field`, `x-button`), inline errors in English, correct `autocomplete` and no
+  "remember me".
+- **Limits:** 5 `POST` per minute per IP on login and registration (the 6th returns 429).
+  The limit is per IP on purpose: changing email does not get around it.
+- **Sessions:** `web` guard with sessions in Redis (`redis` driver; `array` in tests). The
+  cookie is `HttpOnly` and `SameSite=Lax`; `Secure` comes from `SESSION_SECURE_COOKIE`.
+- **Registration:** validation lives in `app/Actions/Fortify/CreateNewUser.php` (rules in one
+  place, reusable outside HTTP) and the messages in `lang/en/validation.php`.
+- **Proxies:** `TRUSTED_PROXIES` is empty by default, so `X-Forwarded-For` is ignored
+  and the IP cannot be spoofed to bypass the limit.
 
-### Probar el 419 (CSRF) a mano
+### Testing the 419 (CSRF) by hand
 
-En PowerShell `curl` es un alias de `Invoke-WebRequest`: usa `curl.exe`.
+In PowerShell `curl` is an alias for `Invoke-WebRequest`: use `curl.exe`.
 
 ```powershell
 curl.exe -i -X POST http://localhost:8080/login -d "email=x"
 ```
 
-Debes ver `HTTP/1.1 419` y la página «La sesión expiró». Laravel 13 acepta sin token las
-peticiones con `Sec-Fetch-Site: same-origin` (lo que manda el navegador en un formulario
-propio), así que esta variante **no** da 419, da 302 con el error de validación:
+You should see `HTTP/1.1 419` and the "Session expired" page. Laravel 13 accepts without a token the
+requests with `Sec-Fetch-Site: same-origin` (what the browser sends on a form
+of its own), so this variant **does not** return 419; it returns 302 with the validation error:
 
 ```powershell
 curl.exe -i -X POST http://localhost:8080/login -H "Sec-Fetch-Site: same-origin" -d "email=x"
 ```
 
-### Hook de git (Pint)
+### Git hook (Pint)
 
-`.githooks/pre-commit` corre Pint antes de cada commit. La configuración de git no se
-clona, así que hay que activarlo una vez en cada clon:
+`.githooks/pre-commit` runs Pint before each commit. The git configuration is not
+cloned, so it must be enabled once in each clone:
 
 ```powershell
 git config core.hooksPath .githooks
 ```
 
-## Variables de entorno relevantes
+## Relevant environment variables
 
-| Variable | Por defecto | Para qué |
+| Variable | Default | Purpose |
 |---|---|---|
-| `APP_LOCALE` | `es` | Idioma de la interfaz. Si la cambias, recrea los contenedores (`up -d`). |
-| `SESSION_SECURE_COOKIE` | comentada | Pon `true` solo detrás de HTTPS (la cookie no viaja por HTTP local). |
-| `TRUSTED_PROXIES` | vacío | IPs o rangos de los proxies en los que confías, separados por coma. Vacío = se ignora `X-Forwarded-For`. Configúralo solo detrás de un proxy propio. |
+| `APP_LOCALE` | `en` | UI language. If you change it, recreate the containers (`up -d`). |
+| `SESSION_SECURE_COOKIE` | commented out | Set `true` only behind HTTPS (the cookie is not sent over local HTTP). |
+| `TRUSTED_PROXIES` | empty | IPs or ranges of the proxies you trust, comma-separated. Empty = `X-Forwarded-For` is ignored. Set it only behind your own proxy. |
 
-El resto de las variables (base de datos, Redis, mapa, límites) está documentado en
+The rest of the variables (database, Redis, map, limits) are documented in
 `.env.example`.
 
-## Suposiciones
+## Assumptions
 
-- **Sin verificación de email** ni **recuperación de contraseña**: la prueba pide registro,
-  inicio y cierre de sesión (L107); no hay mail configurado para probarlo de punta a punta.
-- **Sin «recordarme»:** no lo pide el enunciado.
-- **La IP se toma de la conexión** salvo que se configure `TRUSTED_PROXIES`.
-- Detrás de un balanceador sin configurar, el límite de 5/min es global (todo llega desde la
-  misma IP). Se documenta como limitación de despliegue.
-- Las teselas son de OpenStreetMap, no para producción con mucho tráfico: se cambia a un
-  proveedor desde el adaptador del mapa (ver `ARCHITECTURE.md`, ADR 05).
-- **Editar la duración** aplica la diferencia sobre el `expires_at` guardado, con techo
-  `created_at + 72 h` y piso «ahora» (D24, D106).
-- Un corte **nunca dura más de 72 horas**, se cierre o no (L119, L127).
-- Los reportes se crean **solo desde las pantallas Livewire**; el endpoint JSON es de solo
-  lectura (D34).
-- Las fechas se guardan en **UTC**; el navegador las muestra en la zona del usuario (ADR 08).
-- El límite de creación cuenta reportes creados con éxito: cerrar uno no devuelve cupo y
-  editar no consume.
+- **No email verification** or **password recovery**: the brief asks for registration,
+  login and logout (L107); no mail is configured to test it end to end.
+- **No "remember me":** the brief does not ask for it.
+- **The IP is taken from the connection** unless `TRUSTED_PROXIES` is configured.
+- Behind an unconfigured load balancer, the 5/min limit is global (everything comes from the
+  same IP). It is documented as a deployment limitation.
+- The tiles are from OpenStreetMap, not for high-traffic production: switch to a
+  provider from the map adapter (see `ARCHITECTURE.md`, ADR 05).
+- **Editing the duration** applies the difference to the stored `expires_at`, capped at
+  `created_at + 72 h` and floored at "now" (D24, D106).
+- An outage **never lasts more than 72 hours**, whether closed or not (L119, L127).
+- Reports are created **only from the Livewire screens**; the JSON endpoint is read-only
+  (D34).
+- Dates are stored in **UTC**; the browser shows them in the user's time zone (ADR 08).
+- The creation limit counts successfully created reports: closing one does not free a slot, and
+  editing does not consume one.
 
-## Limitaciones conocidas
+## Known limitations
 
-- **Enumeración de usuarios en el registro:** el error de «email ya registrado» revela si
-  una cuenta existe. Es consecuencia de pedir un registro claro con validación por campo;
-  se mitiga con el límite de 5 intentos por minuto. El login, en cambio, no distingue email
-  inexistente de contraseña incorrecta.
-- **Doble envío:** al enviar, `app.js` desactiva el botón y muestra «Enviando…» (D90, D92);
-  si la navegación no ocurre, se restaura a los 15 s. El servidor además mantiene el email
-  `unique` y el límite de 5/min, así que tampoco se duplican cuentas ni se escapa del límite.
-  Desde dos pestañas a la vez sigue siendo posible chocar con el índice (R7: error, nunca
-  cuenta duplicada).
-- `Secure` queda apagado en local (HTTP) a propósito.
-- **El mapa público no tiene tope de zoom:** a zoom mundial el `bbox` cubre el planeta. El
-  filtro sigue siendo por área visible y el agrupamiento de marcadores (B5) es la mejora
-  documentada.
-- **Los `bbox` que cruzan el antimeridiano se rechazan** (el orden estricto `min < max` lo
-  exige); está documentado en `docs/openapi.yaml`.
-- **Cortes superpuestos permitidos por diseño** (ADR 04): se avisa al usuario al elegir el
-  punto, pero no se fusionan.
+- **User enumeration at registration:** the "email already registered" error reveals whether
+  an account exists. It follows from asking for clear registration with per-field validation;
+  it is mitigated by the limit of 5 attempts per minute. Login, by contrast, does not distinguish
+  a non-existent email from an incorrect password.
+- **Double submit:** on submit, `app.js` disables the button and shows "Sending…" (D90, D92);
+  if navigation does not happen, it is restored after 15 s. The server also keeps the email
+  `unique` and the 5/min limit, so accounts are not duplicated and the limit cannot be bypassed either.
+  From two tabs at the same time it is still possible to hit the index (R7: error, never
+  a duplicate account).
+- `Secure` is intentionally off locally (HTTP).
+- **The public map has no zoom cap:** at world zoom the `bbox` covers the planet. The
+  filter is still by visible area, and marker clustering (B5) is the documented
+  improvement.
+- **`bbox` values that cross the antimeridian are rejected** (strict `min < max` ordering requires it;
+  it is documented in `docs/openapi.yaml`.
+- **Overlapping outages allowed by design** (ADR 04): the user is warned when choosing the
+  point, but they are not merged.
 
-## Qué mejoraría con más tiempo
+## What I would improve with more time
 
-- Confirmación de email y recuperación de contraseña, si el enunciado lo pidiera.
-- Más pruebas de navegador (los tests son HTTP y de componentes, no E2E).
-- Agrupamiento de marcadores (B5) y actualizaciones en tiempo real con Reverb/Echo (B1) en
-  lugar de polling.
-- Pipeline de CI con GitHub Actions (B7) que corra pruebas, lint y el build de Docker.
+- Email confirmation and password recovery, if the brief required them.
+- More browser tests (the tests are HTTP and component tests, not E2E).
+- Marker clustering (B5) and real-time updates with Reverb/Echo (B1) instead of
+  polling.
+- CI pipeline with GitHub Actions (B7) that runs tests, lint and the Docker build.

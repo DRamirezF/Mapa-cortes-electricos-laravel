@@ -1,7 +1,7 @@
--- Extensión espacial en la base principal.
+-- Spatial extension in the main database.
 CREATE EXTENSION IF NOT EXISTS postgis;
 
--- Base separada para los tests (PHPUnit contra PostgreSQL real, ver D18).
+-- Separate database for the tests (PHPUnit against real PostgreSQL, see D18).
 CREATE DATABASE testing;
 \c testing
 CREATE EXTENSION IF NOT EXISTS postgis;

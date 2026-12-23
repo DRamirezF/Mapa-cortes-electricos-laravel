@@ -39,7 +39,7 @@ class CreateNewUserTest extends TestCase
                 ['name' => '', 'email' => '', 'password' => '', 'password_confirmation' => ''],
                 ['name', 'email', 'password'],
             ],
-            'badly formed email' => [['email' => 'sin-arroba'], ['email']],
+            'badly formed email' => [['email' => 'no-at-sign'], ['email']],
         ];
 
         foreach ($invalid as $case => [$overrides, $expectedKeys]) {

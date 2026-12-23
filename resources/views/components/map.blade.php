@@ -3,7 +3,7 @@
 @php
     $mode = match ($mode) {
         'public', 'picker', 'preview' => $mode,
-        default => throw new \InvalidArgumentException("Modo de mapa inválido: {$mode}"),
+        default => throw new \InvalidArgumentException("Invalid map mode: {$mode}"),
     };
 
     $endpoint ??= $mode === 'public' && Route::has('api.v1.outages.index')
@@ -23,11 +23,11 @@
         $mapConfig['endpoint'] = $endpoint;
     }
 
-    // Estado inicial del modo preview (D149): viaja en la config, no por evento,
-    // así existe antes de que Leaflet termine de cargar.
+    // Initial state of the preview mode (D149): it travels in the config, not by event,
+    // so it exists before Leaflet finishes loading.
     if ($mode === 'preview') {
         if (! is_numeric($lat) || ! is_numeric($lng) || ! is_numeric($radiusKm)) {
-            throw new \InvalidArgumentException('El modo preview requiere lat, lng y radiusKm numéricos.');
+            throw new \InvalidArgumentException('The preview mode requires numeric lat, lng and radiusKm.');
         }
 
         $mapConfig['initial'] = [
@@ -37,11 +37,11 @@
         ];
     }
 
-    // El texto para lectores de pantalla describe lo que el modo permite: en
-    // preview el mapa es de solo lectura (D177), no hay nada que elegir.
+    // The screen reader text describes what the mode allows: in
+    // preview the map is read-only (D177), there is nothing to choose.
     $srText = $mode === 'preview'
-        ? 'Mapa de solo lectura: muestra la ubicación del corte y el área del radio.'
-        : 'Mapa interactivo de cortes eléctricos. Usa el teclado o el mouse sobre el mapa.';
+        ? 'Read-only map: shows the outage location and the radius area.'
+        : 'Interactive power outage map. Use the keyboard or the mouse over the map.';
 @endphp
 
 <div
@@ -49,7 +49,7 @@
     wire:ignore
     data-map="{{ $mode }}"
     data-map-config="{{ json_encode($mapConfig) }}"
-    aria-label="Mapa de cortes eléctricos"
+    aria-label="Power outage map"
 >
     <span class="sr-only">{{ $srText }}</span>
 </div>

@@ -17,7 +17,7 @@ use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-#[Layout('components.layouts.app', ['title' => 'Crear reporte'])]
+#[Layout('components.layouts.app', ['title' => 'Create report'])]
 final class Create extends Component
 {
     use MapsActionErrors;
@@ -80,7 +80,7 @@ final class Create extends Component
             return;
         }
 
-        session()->flash('status', 'Reporte creado.');
+        session()->flash('status', 'Report created.');
         $this->redirect(route('reports.index'));
     }
 

@@ -15,7 +15,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-#[Layout('components.layouts.app', ['title' => 'Mis reportes'])]
+#[Layout('components.layouts.app', ['title' => 'My reports'])]
 final class Index extends Component
 {
     use MapsActionErrors;
@@ -50,7 +50,7 @@ final class Index extends Component
             $action->handle($this->actor(), $outage);
         } catch (AuthorizationException $exception) {
             if ($outage->user_id === $this->actor()->id) {
-                $this->addError('close', 'Este corte ya venció: no se puede cerrar.');
+                $this->addError('close', 'This outage has already expired: it cannot be closed.');
 
                 return;
             }
@@ -60,7 +60,7 @@ final class Index extends Component
 
         // Invalidates the #[Computed] so the re-render shows the closed row.
         unset($this->outages);
-        session()->flash('status', 'La electricidad ha vuelto.');
+        session()->flash('status', 'Power is back.');
     }
 
     public function render(): View

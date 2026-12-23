@@ -43,7 +43,7 @@ final class OutageMapCacheTest extends TestCase
         '-0.005,-0.005,0.005,0.005',
         '-73.9999,-54.0001,-73.0001,-54.9999',
         '0,0,0.001,0.001',
-        // Edges a ~1e-9 de la grilla: el error del cociente no puede achicar la celda.
+        // Edges at ~1e-9 from the grid: the quotient error cannot shrink the cell.
         '-58.300000001,-34.55000001,-58.29999999,-34.5499999',
     ];
 
@@ -155,7 +155,7 @@ final class OutageMapCacheTest extends TestCase
             radiusKm: 1.0,
             durationType: DurationType::Fixed,
             hours: 6,
-            description: 'Corte nuevo',
+            description: 'New outage',
         ));
 
         $this->assertCount(1, $this->getJson(self::URL)->assertOk()->json('data'));
@@ -164,11 +164,11 @@ final class OutageMapCacheTest extends TestCase
             durationType: DurationType::Fixed,
             hours: 1,
             radiusKm: 2.0,
-            description: 'actualizado',
+            description: 'updated',
         ));
 
         $item = $this->getJson(self::URL)->assertOk()->json('data.0');
-        $this->assertSame('actualizado', $item['description']);
+        $this->assertSame('updated', $item['description']);
         $this->assertSame(2000, $item['radius_m']);
 
         app(CloseOutage::class)->handle($user, $outage);

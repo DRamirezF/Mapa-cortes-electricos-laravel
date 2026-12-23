@@ -49,16 +49,16 @@ final class MyReportsTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Index::class)
-            ->assertSee('Vigente')
-            ->assertSee('Vencido')
-            ->assertSee('Cerrado');
+            ->assertSee('Active')
+            ->assertSee('Expired')
+            ->assertSee('Closed');
     }
 
     public function test_the_empty_state_is_visible_without_reports(): void
     {
         Livewire::actingAs(User::factory()->create())
             ->test(Index::class)
-            ->assertSee('Todavía no tienes reportes')
+            ->assertSee('You do not have any reports yet')
             ->assertSeeHtml('data-empty-cta');
     }
 
@@ -111,7 +111,7 @@ final class MyReportsTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Index::class)
-            ->assertSee('hasta que se cierre');
+            ->assertSee('until closed');
     }
 
     public function test_closing_from_the_listing_sets_the_closed_state(): void
@@ -121,14 +121,14 @@ final class MyReportsTest extends TestCase
         $outage = Outage::factory()->for($user)->create();
 
         // The row re-renders in the same request: unset($this->outages) invalidates
-        // the computed (a stale row would still read "Vigente").
+        // the computed (a stale row would still read "Active").
         Livewire::actingAs($user)
             ->test(Index::class)
             ->call('close', $outage->id)
             ->assertHasNoErrors()
-            ->assertSee('Cerrado')
-            ->assertDontSee('Vigente')
-            ->assertSee('La electricidad ha vuelto');
+            ->assertSee('Closed')
+            ->assertDontSee('Active')
+            ->assertSee('Power is back');
 
         $outage->refresh();
 
@@ -174,11 +174,11 @@ final class MyReportsTest extends TestCase
         // An active report can be edited and closed from the same row.
         Livewire::actingAs($user)
             ->test(Index::class)
-            ->assertSee('Editar')
-            ->assertSee('La electricidad ha vuelto')
+            ->assertSee('Edit')
+            ->assertSee('Power is back')
             ->assertSeeHtml('href="'.route('reports.edit', $outage).'"')
             // Edit is a text link, not a button.
-            ->assertSeeHtml('class="text-sm text-text-muted hover:text-text underline-offset-4 hover:underline">Editar</a>')
+            ->assertSeeHtml('class="text-sm text-text-muted hover:text-text underline-offset-4 hover:underline">Edit</a>')
             // Close keeps its per-row loading target and the secondary style.
             ->assertSeeHtml('wire:target="close(\''.$outage->id.'\')"')
             ->assertSeeHtml('border border-border bg-bg font-medium text-text hover:bg-accent-soft');

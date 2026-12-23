@@ -23,11 +23,11 @@ final class TooManyOutages extends OutageLimitExceeded
             return self::INVALID_CONFIG_MESSAGE;
         }
 
-        $reports = $limit === 1 ? 'reporte' : 'reportes';
+        $outages = $limit === 1 ? 'outage' : 'outages';
         $minutes = (int) ceil($this->retryAfter / 60);
-        $wait = $minutes === 1 ? '1 minuto' : "{$minutes} minutos";
+        $wait = $minutes === 1 ? '1 minute' : "{$minutes} minutes";
 
-        return "Llegaste al límite de {$limit} {$reports} por hora. Puedes volver a reportar en {$wait}.";
+        return "You've reached the limit of {$limit} {$outages} per hour. You can report again in {$wait}.";
     }
 
     public function status(): int

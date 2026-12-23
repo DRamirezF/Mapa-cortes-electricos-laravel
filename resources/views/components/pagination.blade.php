@@ -1,13 +1,13 @@
 @if ($paginator->hasPages())
-    {{-- Vista propia de paginación (D155): tokens de M07, textos en español y
-         números de página (los puntos no dicen cuántas páginas hay). --}}
-    <nav role="navigation" aria-label="Paginación" class="mt-6 flex flex-wrap items-center justify-between gap-3">
+    {{-- Custom pagination view (D155): M07 tokens, English texts and
+         page numbers (the dots do not say how many pages there are). --}}
+    <nav role="navigation" aria-label="Pagination" class="mt-6 flex flex-wrap items-center justify-between gap-3">
         @if (! $paginator->onFirstPage())
             <a
                 href="{{ $paginator->previousPageUrl() }}"
                 rel="prev"
                 class="inline-flex items-center gap-2 rounded-[var(--radius)] border border-border bg-bg px-3 py-1.5 text-sm font-medium text-text transition hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >Anterior</a>
+            >Previous</a>
         @else
             <span aria-hidden="true"></span>
         @endif
@@ -45,7 +45,7 @@
                 href="{{ $paginator->nextPageUrl() }}"
                 rel="next"
                 class="inline-flex items-center gap-2 rounded-[var(--radius)] border border-border bg-bg px-3 py-1.5 text-sm font-medium text-text transition hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >Siguiente</a>
+            >Next</a>
         @else
             <span aria-hidden="true"></span>
         @endif

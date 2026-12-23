@@ -23,9 +23,9 @@ final class TooManyActiveOutages extends OutageLimitExceeded
             return self::INVALID_CONFIG_MESSAGE;
         }
 
-        $outages = $limit === 1 ? 'corte activo' : 'cortes activos';
+        $outages = $limit === 1 ? 'active outage' : 'active outages';
 
-        return "Ya tienes {$limit} {$outages}. Cierra uno antes de crear otro.";
+        return "You already have {$limit} {$outages}. Close one before creating another.";
     }
 
     public function status(): int

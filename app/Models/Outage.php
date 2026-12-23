@@ -212,7 +212,7 @@ class Outage extends Model
     private function coordinate(string $name): float
     {
         if (! array_key_exists($name, $this->attributes)) {
-            throw new LogicException('Las coordenadas se leen con Outage::withCoordinates().');
+            throw new LogicException('Coordinates are read with Outage::withCoordinates().');
         }
 
         return (float) $this->attributes[$name];

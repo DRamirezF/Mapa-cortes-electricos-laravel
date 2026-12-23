@@ -28,7 +28,7 @@ final readonly class MapBbox
         $parts = explode(',', $value);
 
         if (count($parts) !== 4) {
-            throw new InvalidArgumentException("El bbox debe tener cuatro números: «{$value}».");
+            throw new InvalidArgumentException("The bbox must have four numbers: «{$value}».");
         }
 
         [$minLng, $minLat, $maxLng, $maxLat] = array_map(

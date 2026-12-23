@@ -33,7 +33,7 @@ class RegistrationTest extends TestCase
         $this->from('/register')
             ->post('/register', $this->validRegistration(['email' => ['a@example.com']]))
             ->assertRedirect('/register')
-            ->assertSessionHasErrors(['email' => 'El campo correo electrónico debe ser texto.']);
+            ->assertSessionHasErrors(['email' => 'The email field must be a string.']);
 
         $this->assertGuest();
         $this->assertSame(0, User::count());
@@ -47,7 +47,7 @@ class RegistrationTest extends TestCase
         $this->from('/register')
             ->post('/register', $payload)
             ->assertRedirect('/register')
-            ->assertSessionHasErrors(['email' => 'El campo correo electrónico es obligatorio.']);
+            ->assertSessionHasErrors(['email' => 'The email field is required.']);
 
         $this->assertGuest();
         $this->assertSame(0, User::count());
@@ -70,19 +70,19 @@ class RegistrationTest extends TestCase
         return [
             'null byte in email' => [
                 ['email' => "a\0na@example.com"],
-                ['email' => 'El campo correo electrónico contiene caracteres no válidos.'],
+                ['email' => 'The email field contains invalid characters.'],
             ],
             'null byte in name' => [
                 ['name' => "An\0a"],
-                ['name' => 'El campo nombre contiene caracteres no válidos.'],
+                ['name' => 'The name field contains invalid characters.'],
             ],
             'invalid UTF-8 in name' => [
                 ['name' => "An\xFFa"],
-                ['name' => 'El campo nombre contiene caracteres no válidos.'],
+                ['name' => 'The name field contains invalid characters.'],
             ],
             'null byte in password' => [
                 ['password' => "Secre\0ta123", 'password_confirmation' => "Secre\0ta123"],
-                ['password' => 'El campo contraseña contiene caracteres no válidos.'],
+                ['password' => 'The password field contains invalid characters.'],
             ],
         ];
     }
@@ -119,35 +119,35 @@ class RegistrationTest extends TestCase
         return [
             'duplicate email with other capitalization' => [
                 ['email' => 'TEST@Example.com'],
-                ['email' => 'El campo correo electrónico ya está registrado.'],
+                ['email' => 'The email is already registered.'],
             ],
             'short password' => [
                 ['password' => 'corta', 'password_confirmation' => 'corta'],
-                ['password' => 'El campo contraseña debe tener al menos 8 caracteres.'],
+                ['password' => 'The password field must be at least 8 characters.'],
             ],
             'unconfirmed password' => [
                 ['password_confirmation' => 'Distinta123'],
-                ['password' => 'La confirmación del campo contraseña no coincide.'],
+                ['password' => 'The password confirmation does not match.'],
             ],
             'empty fields' => [
                 ['name' => '', 'email' => '', 'password' => '', 'password_confirmation' => ''],
                 [
-                    'name' => 'El campo nombre es obligatorio.',
-                    'email' => 'El campo correo electrónico es obligatorio.',
-                    'password' => 'El campo contraseña es obligatorio.',
+                    'name' => 'The name field is required.',
+                    'email' => 'The email field is required.',
+                    'password' => 'The password field is required.',
                 ],
             ],
             'badly formed email' => [
-                ['email' => 'sin-arroba'],
-                ['email' => 'El campo correo electrónico debe ser una dirección válida.'],
+                ['email' => 'no-at-sign'],
+                ['email' => 'The email field must be a valid email address.'],
             ],
             'name too long' => [
                 ['name' => str_repeat('a', 256)],
-                ['name' => 'El campo nombre no puede tener más de 255 caracteres.'],
+                ['name' => 'The name field may not be greater than 255 characters.'],
             ],
             'name that is not text' => [
                 ['name' => ['Ana']],
-                ['name' => 'El campo nombre debe ser texto.'],
+                ['name' => 'The name field must be a string.'],
             ],
         ];
     }

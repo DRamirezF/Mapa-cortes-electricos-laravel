@@ -78,7 +78,7 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'es'),
+    'locale' => env('APP_LOCALE', 'en'),
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
@@ -97,7 +97,7 @@ return [
 
     'cipher' => 'AES-256-CBC',
 
-    // Sin APP_KEY en el entorno se usa la que crea docker/php/entrypoint.sh.
+    // Without APP_KEY in the environment, the one created by docker/php/entrypoint.sh is used.
     'key' => env('APP_KEY') ?: (is_file('/var/lib/app/app.key') ? file_get_contents('/var/lib/app/app.key') : null),
 
     'previous_keys' => [

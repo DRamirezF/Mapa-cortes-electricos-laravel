@@ -12,8 +12,8 @@ enum DurationType: string
     public function label(): string
     {
         return match ($this) {
-            self::Fixed => 'Duración fija',
-            self::UntilClosed => 'Hasta que lo cierre',
+            self::Fixed => 'Fixed duration',
+            self::UntilClosed => 'Until I close it',
         };
     }
 

@@ -8,18 +8,18 @@ use Tests\TestCase;
 
 class LocaleTest extends TestCase
 {
-    public function test_app_locale_is_spanish_and_auth_messages_are_translated(): void
+    public function test_app_locale_is_english_and_auth_messages_are_translated(): void
     {
-        $this->assertSame('es', app()->getLocale());
+        $this->assertSame('en', app()->getLocale());
         $this->assertSame('en', app()->getFallbackLocale());
 
         $this->assertSame(
-            'Usuario o contraseña incorrectos.',
+            'Incorrect email or password.',
             __('auth.failed'),
         );
-        $this->assertSame('La contraseña es incorrecta.', __('auth.password'));
+        $this->assertSame('The password is incorrect.', __('auth.password'));
         $this->assertSame(
-            'Demasiados intentos de inicio de sesión. Vuelve a intentarlo en 30 segundos.',
+            'Too many login attempts. Try again in 30 seconds.',
             __('auth.throttle', ['seconds' => 30]),
         );
     }

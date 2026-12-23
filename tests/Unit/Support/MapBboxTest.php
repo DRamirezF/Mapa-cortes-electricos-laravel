@@ -46,9 +46,9 @@ final class MapBboxTest extends TestCase
 
     public function test_within_area_checks_area_and_span(): void
     {
-        $this->assertTrue(MapBbox::fromString('-1,-1,1,1')->isWithinArea(4.0, 2.0));        // justo en el borde
-        $this->assertFalse(MapBbox::fromString('-1.005,-1,1.005,1')->isWithinArea(4.0, 2.0)); // área 4.02
-        $this->assertFalse(MapBbox::fromString('-0.005,-2,0.005,2')->isWithinArea(4.0, 2.0)); // área 0.04, span 4
+        $this->assertTrue(MapBbox::fromString('-1,-1,1,1')->isWithinArea(4.0, 2.0));        // right at the edge
+        $this->assertFalse(MapBbox::fromString('-1.005,-1,1.005,1')->isWithinArea(4.0, 2.0)); // area 4.02
+        $this->assertFalse(MapBbox::fromString('-0.005,-2,0.005,2')->isWithinArea(4.0, 2.0)); // area 0.04, span 4
         $this->assertFalse(MapBbox::fromString('-1,-1,1,1')->isWithinArea(0.0, 0.0));      // fail closed
     }
 }

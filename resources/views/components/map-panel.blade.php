@@ -1,4 +1,4 @@
-@props(['title' => 'mapa público', 'height' => 'h-80 md:h-96'])
+@props(['title' => 'Outage map', 'height' => 'h-80 md:h-96'])
 
 <div data-map-panel {{ $attributes->merge(['class' => 'flex flex-col gap-3']) }}>
     <x-window :title="$title">
@@ -9,21 +9,21 @@
        class="font-mono text-[11px] uppercase tracking-widest text-text-muted"></p>
 
     <div class="flex flex-wrap gap-2">
-        <x-button variant="secondary" data-map-fit hidden>Ver todos los cortes</x-button>
-        <x-button variant="secondary" data-map-retry hidden>Reintentar</x-button>
+        <x-button variant="secondary" data-map-fit hidden>View all outages</x-button>
+        <x-button variant="secondary" data-map-retry hidden>Retry</x-button>
     </div>
 
-    <section data-map-list-section hidden aria-label="Cortes en esta área">
+    <section data-map-list-section hidden aria-label="Outages in this area">
         <ul data-map-list class="grid gap-3 md:grid-cols-2"></ul>
     </section>
 
     <p data-map-tiles-note class="text-sm text-text-muted" hidden>
-        No se pudieron cargar las calles del mapa. Los cortes siguen visibles.
+        The map's streets could not be loaded. The outages are still visible.
     </p>
 
     <noscript>
         <p class="text-sm text-text-muted">
-            El mapa y la lista de cortes necesitan JavaScript. Actívalo en tu navegador para verlos.
+            The map and outage list need JavaScript. Enable it in your browser to view them.
         </p>
     </noscript>
 </div>

@@ -13,13 +13,13 @@ use RuntimeException;
 use Tests\TestCase;
 
 /**
- * Contrato HTTP del mapa público: ruta, errores JSON, activos,
- * intersección, lista blanca, fechas y headers (REQ-01, REQ-09..REQ-13,
+ * HTTP contract of the public map: route, JSON errors, assets,
+ * intersection, allowlist, dates and headers (REQ-01, REQ-09..REQ-13,
  * REQ-22, REQ-23).
  *
- * Rojo esperado hasta C2: esta rama no tiene /api/v1/outages (A2 vive en
- * otra rama) ni OutageController (C2). Nada acá crea la ruta ni el
- * controlador.
+ * Expected to fail until C2: this branch has no /api/v1/outages (A2 lives in
+ * another branch) nor OutageController (C2). Nothing here creates the route or the
+ * controller.
  */
 final class OutageMapEndpointTest extends TestCase
 {
@@ -48,13 +48,15 @@ final class OutageMapEndpointTest extends TestCase
     public function test_internal_errors_return_json_without_internals(): void
     {
         config(['app.debug' => false]);
-        Route::get('/api/v1/boom', fn () => throw new RuntimeException('password de la base: secreto'));
+        Route::get('/api/v1/boom', fn () => throw new RuntimeException('database password: secret'));
 
         $response = $this->getJson('/api/v1/boom')->assertStatus(500);
 
         $response->assertJsonStructure(['message']);
         $this->assertSame('Server Error', $response->json('message'));
-        $this->assertStringNotContainsString('secreto', (string) $response->getContent());
+        // The thrown message is "database password: secret": none of it may leak.
+        $this->assertStringNotContainsString('database password', (string) $response->getContent());
+        $this->assertStringNotContainsString('secret', (string) $response->getContent());
         $this->assertStringNotContainsString(RuntimeException::class, (string) $response->getContent());
     }
 
@@ -68,7 +70,7 @@ final class OutageMapEndpointTest extends TestCase
         $ids = $this->getJson(self::URL.'?bbox='.self::BBOX)->assertOk()->json('data.*.id');
 
         $this->assertContains($active->id, $ids);
-        $this->assertNotContains($expired->id, $ids); // D04: vencido no aparece
+        $this->assertNotContains($expired->id, $ids); // D04: expired does not appear
         $this->assertNotContains($closed->id, $ids);
     }
 
@@ -76,7 +78,7 @@ final class OutageMapEndpointTest extends TestCase
     {
         $this->freezeSecond();
         $inside = Outage::factory()->covering(-34.60, -58.38, 500)->create();
-        // Centro al este de maxLng (-58.30), a ~1.8 km: el círculo de 5 km toca el bbox.
+        // Center east of maxLng (-58.30), ~1.8 km away: the 5 km circle touches the bbox.
         $touching = Outage::factory()->covering(-34.60, -58.28, 5000)->create();
         $far = Outage::factory()->covering(-34.60, -57.00, 500)->create();
 
@@ -91,22 +93,22 @@ final class OutageMapEndpointTest extends TestCase
     {
         $user = User::factory()->create(['name' => 'Ana Pérez', 'email' => 'ana@example.com']);
         $outage = Outage::factory()->for($user)->covering(-34.60, -58.38, 2000)
-            ->create(['description' => 'Corte centro']);
+            ->create(['description' => 'Center outage']);
 
         $response = $this->getJson(self::URL.'?bbox='.self::BBOX)->assertOk();
         $item = $response->json('data.0');
 
-        // Lista blanca exacta, con orden: nada de más ni de menos.
+        // Exact allowlist, in order: nothing more and nothing less.
         $this->assertSame(
             ['id', 'lat', 'lng', 'radius_m', 'started_at', 'expires_at', 'duration_type', 'description'],
             array_keys($item),
         );
         $this->assertSame($outage->id, $item['id']);
-        $this->assertSame('Corte centro', $item['description']);
+        $this->assertSame('Center outage', $item['description']);
         $this->assertIsFloat($item['lat']);
         $this->assertIsInt($item['radius_m']);
 
-        // Doble barrera: ni el autor ni sus datos, en ningún lugar del cuerpo.
+        // Double barrier: neither the author nor their data, anywhere in the body.
         $content = $response->getContent();
         $this->assertStringNotContainsString('ana@example.com', $content);
         $this->assertStringNotContainsString('Ana Pérez', $content);
@@ -143,7 +145,7 @@ final class OutageMapEndpointTest extends TestCase
 
         $this->assertSame([$new->id, $mid->id], $first);
 
-        // Estable entre corridas aunque el orden llegue a la base: sin caché, misma respuesta.
+        // Stable across runs even if the order reaches the database: no cache, same response.
         Cache::flush();
         $this->assertSame($first, $this->getJson(self::URL.'?bbox='.self::BBOX)->json('data.*.id'));
     }

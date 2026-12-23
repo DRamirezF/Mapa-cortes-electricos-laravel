@@ -123,19 +123,19 @@ final class ReportAuthorizationTest extends TestCase
 
     public function test_the_snapshot_does_not_carry_foreign_personal_data(): void
     {
-        $owner = User::factory()->create(['name' => 'Dueña Original', 'email' => 'duena@example.test']);
+        $owner = User::factory()->create(['name' => 'Original Owner', 'email' => 'owner@example.test']);
         User::factory()->create(['email' => 'ajeno@example.test']);
 
-        $outage = Outage::factory()->for($owner)->create(['description' => 'Corte del centro']);
+        $outage = Outage::factory()->for($owner)->create(['description' => 'Center outage']);
 
         $snapshot = json_encode(
             Livewire::actingAs($owner)->test(Edit::class, ['outage' => $outage])->getData(),
         );
 
         $this->assertIsString($snapshot);
-        $this->assertStringNotContainsString('duena@example.test', $snapshot);
+        $this->assertStringNotContainsString('owner@example.test', $snapshot);
         $this->assertStringNotContainsString('ajeno@example.test', $snapshot);
-        $this->assertStringNotContainsString('Dueña Original', $snapshot);
+        $this->assertStringNotContainsString('Original Owner', $snapshot);
         // The raw geography column never travels to the client either.
         $this->assertStringNotContainsString('location', $snapshot);
     }
@@ -149,7 +149,7 @@ final class ReportAuthorizationTest extends TestCase
         $this->actingAs($intruder)
             ->get(route('reports.edit', $outage))
             ->assertForbidden()
-            ->assertSee('Acceso denegado')
-            ->assertSee('Volver al inicio');
+            ->assertSee('Access denied')
+            ->assertSee('Back to home');
     }
 }

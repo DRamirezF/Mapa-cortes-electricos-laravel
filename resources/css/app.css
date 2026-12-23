@@ -8,15 +8,15 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
-    /* Tokens de diseño del enunciado (6.1). Definidos UNA sola vez y reutilizados. */
+    /* Design tokens from the brief (6.1). Defined ONCE and reused. */
     --color-bg: #ffffff;
     --color-grid: #f1f1f1;
     --color-text: #111111;
     --color-text-muted: #555555;
-    /* Valor del enunciado (6.1). Contraste medido: 3.91:1 sobre blanco y
-       3.43:1 sobre accent-soft. Cumple AA para texto grande (3:1) y para
-       componentes no textuales, pero NO para texto normal (4.5:1). Se mantiene
-       el valor pedido; el fallo va documentado como limitación conocida. */
+    /* Value from the brief (6.1). Measured contrast: 3.91:1 on white and
+       3.43:1 on accent-soft. Meets AA for large text (3:1) and for
+       non-text components, but NOT for normal text (4.5:1). The requested value
+       is kept; the failure is documented as a known limitation. */
     --color-accent: #e5484d;
     --color-accent-soft: #fdecec;
     --color-border: #d4d4d4;
@@ -25,8 +25,8 @@
 }
 
 @layer base {
-    /* Tailwind 4 deja los botones con cursor:default. Una sola regla global
-       les devuelve el puntero, en vez de repetir cursor-pointer en cada uno. */
+    /* Tailwind 4 leaves buttons with cursor:default. A single global rule
+       gives them the pointer back, instead of repeating cursor-pointer on each one. */
     button:not(:disabled),
     [role='button']:not(:disabled) {
         cursor: pointer;
@@ -42,7 +42,7 @@
     }
 }
 
-/* M08: mapa */
+/* M08: map */
 .map-pin span {
     box-sizing: border-box;
     display: block;
@@ -62,17 +62,17 @@
 .map-status {
     position: absolute;
     z-index: 500;
-    /* A la derecha: a la izquierda está el control de zoom de Leaflet. */
+    /* On the right: the Leaflet zoom control is on the left. */
     inset-inline-start: auto;
     inset-inline-end: 8px;
     top: 8px;
-    /* Deja libre el ancho del control de zoom de Leaflet (arriba a la izquierda). */
+    /* Leaves the width of the Leaflet zoom control free (top left). */
     max-width: min(20rem, calc(100% - 3.5rem));
     margin: 0;
     padding: 8px 12px;
     border: 1px solid var(--color-accent);
     border-radius: var(--radius);
-    /* El acento queda en el borde y el fondo: #111 sobre #FDECEC = 16.53:1 (AA/AAA, D35). */
+    /* The accent sits on the border and background: #111 on #FDECEC = 16.53:1 (AA/AAA, D35). */
     background-color: var(--color-accent-soft);
     color: var(--color-text);
     font-size: 0.875rem;

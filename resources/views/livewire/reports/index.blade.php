@@ -1,10 +1,10 @@
 <div class="flex flex-col gap-6">
     <header class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-semibold tracking-tight text-text">Mis reportes</h1>
-            <p class="mt-1 text-sm text-text-muted">Tus cortes activos y anteriores, con su estado y tiempo restante.</p>
+            <h1 class="text-2xl font-semibold tracking-tight text-text">My reports</h1>
+            <p class="mt-1 text-sm text-text-muted">Your active and past reports, with their status and time remaining.</p>
         </div>
-        <a href="{{ route('reports.create') }}" class="inline-flex items-center justify-center rounded-[var(--radius)] border border-accent bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Crear reporte</a>
+        <a href="{{ route('reports.create') }}" class="inline-flex items-center justify-center rounded-[var(--radius)] border border-accent bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Create report</a>
     </header>
 
     @if (session('status'))
@@ -17,8 +17,8 @@
 
     @if ($this->outages->isEmpty())
         <x-card class="flex flex-col items-center gap-4 py-10 text-center">
-            <p class="text-sm text-text-muted">Todavía no tienes reportes.</p>
-            <a href="{{ route('reports.create') }}" data-empty-cta class="inline-flex items-center justify-center rounded-[var(--radius)] border border-accent bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Crear reporte</a>
+            <p class="text-sm text-text-muted">You do not have any reports yet.</p>
+            <a href="{{ route('reports.create') }}" data-empty-cta class="inline-flex items-center justify-center rounded-[var(--radius)] border border-accent bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Create report</a>
         </x-card>
     @else
         <ul class="mx-auto mt-2 flex w-full max-w-4xl flex-col gap-3">
@@ -32,10 +32,10 @@
                                 <x-remaining-time :outage="$outage" />
                             </div>
 
-                            <p class="text-sm text-text">{{ $outage->description ?: 'Sin descripción.' }}</p>
+                            <p class="text-sm text-text">{{ $outage->description ?: 'No description.' }}</p>
 
                             <p class="font-mono text-[11px] uppercase tracking-widest text-text-muted">
-                                Reportado <x-time :value="$outage->created_at" />
+                                Reported <x-time :value="$outage->created_at" />
                             </p>
                         </div>
 
@@ -45,13 +45,13 @@
                         <div class="flex flex-wrap justify-end items-center gap-2">
                             {{-- Only a report that can still be edited links to the edit page. --}}
                             @if ($outage->effectiveStatus() === \App\Enums\OutageStatus::Active)
-                                <a href="{{ route('reports.edit', $outage) }}" wire:loading.remove wire:target="close('{{ $outage->id }}')" class="text-sm text-text-muted hover:text-text underline-offset-4 hover:underline">Editar</a>
+                                <a href="{{ route('reports.edit', $outage) }}" wire:loading.remove wire:target="close('{{ $outage->id }}')" class="text-sm text-text-muted hover:text-text underline-offset-4 hover:underline">Edit</a>
                             @endif
 
                             @if ($outage->effectiveStatus() !== \App\Enums\OutageStatus::Closed)
                                 <div class="flex items-center gap-2">
-                                    <x-button wire:click="close('{{ $outage->id }}')" wire:loading.attr="disabled" wire:loading.remove wire:target="close('{{ $outage->id }}')" variant="secondary">La electricidad ha vuelto</x-button>
-                                    <span wire:loading wire:target="close('{{ $outage->id }}')" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Cerrando…</span>
+                                    <x-button wire:click="close('{{ $outage->id }}')" wire:loading.attr="disabled" wire:loading.remove wire:target="close('{{ $outage->id }}')" variant="secondary">Power is back</x-button>
+                                    <span wire:loading wire:target="close('{{ $outage->id }}')" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Closing…</span>
                                 </div>
                             @endif
                         </div>

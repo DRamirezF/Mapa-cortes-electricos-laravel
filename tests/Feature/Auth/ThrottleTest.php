@@ -28,16 +28,16 @@ class ThrottleTest extends TestCase
         $response = $this->post('/login', ['email' => 'user6@example.com', 'password' => 'incorrecta'])
             ->assertStatus(429)
             ->assertHeader('Retry-After')
-            ->assertSee('Demasiadas solicitudes');
+            ->assertSee('Too many requests');
 
-        // La cuenta atrás arranca con los segundos de la cabecera Retry-After.
+        // The countdown starts from the seconds in the Retry-After header.
         $html = (string) $response->getContent();
 
         $this->assertStringContainsString('data-countdown="'.$response->headers->get('Retry-After').'"', $html);
 
         preg_match('/data-countdown-target="([^"]*)"/', $html, $target);
 
-        $this->assertNotEmpty($target, 'Falta el destino de la cuenta atrás.');
+        $this->assertNotEmpty($target, 'Missing the countdown target.');
         $this->assertStringStartsWith(url('/'), $target[1]);
     }
 
@@ -75,8 +75,8 @@ class ThrottleTest extends TestCase
 
     public function test_429_countdown_rejects_referers_that_merely_start_like_the_app(): void
     {
-        // Empiezan por la URL de la app pero el navegador los lee como otro host:
-        // el filtro no puede conformarse con el prefijo de texto.
+        // They start with the app URL but the browser reads them as another host:
+        // the filter cannot be satisfied by the text prefix.
         $deceptiveReferers = [
             url('/').'.evil.example.com/phish',
             url('/').'@evil.example.com/',
@@ -94,7 +94,7 @@ class ThrottleTest extends TestCase
 
             preg_match('/data-countdown-target="([^"]*)"/', (string) $response->getContent(), $target);
 
-            $this->assertSame(url('/'), $target[1], "El referer «{$referer}» no debe ser el destino.");
+            $this->assertSame(url('/'), $target[1], "The referer «{$referer}» must not be the target.");
         }
     }
 
@@ -125,7 +125,7 @@ class ThrottleTest extends TestCase
 
         $this->post('/register', ['name' => 'Ana Pérez'])
             ->assertStatus(429)
-            ->assertSee('Demasiadas solicitudes');
+            ->assertSee('Too many requests');
     }
 
     public function test_register_sixth_valid_attempt_is_blocked(): void

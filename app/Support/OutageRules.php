@@ -64,29 +64,29 @@ final class OutageRules
     }
 
     /**
-     * Neutral Spanish messages (no voseo) shared by every consumer.
+     * Neutral English messages (no voseo) shared by every consumer.
      *
      * @return array<string, string>
      */
     public static function messages(): array
     {
         return [
-            'lat.required' => 'La latitud es obligatoria.',
-            'lat.numeric' => 'La latitud debe ser un número.',
-            'lat.between' => 'La latitud debe estar entre -90 y 90.',
-            'lng.required' => 'La longitud es obligatoria.',
-            'lng.numeric' => 'La longitud debe ser un número.',
-            'lng.between' => 'La longitud debe estar entre -180 y 180.',
-            'radius_km.required' => 'El radio es obligatorio.',
-            'radius_km.numeric' => 'El radio debe ser un número.',
-            'radius_km.between' => 'El radio debe estar entre 0,5 y 25 km.',
-            'duration_type.required' => 'Elige un tipo de duración.',
-            'duration_type.enum' => 'Elige un tipo de duración válido.',
-            'hours.integer' => 'La duración en horas debe ser un número entero.',
-            'hours.between' => 'La duración debe estar entre 1 y 72 horas.',
-            'hours.required_if' => 'Indica cuántas horas dura el corte.',
-            'description.string' => 'La descripción debe ser texto.',
-            'description.max' => 'La descripción no puede superar los 500 caracteres.',
+            'lat.required' => 'Latitude is required.',
+            'lat.numeric' => 'Latitude must be a number.',
+            'lat.between' => 'Latitude must be between -90 and 90.',
+            'lng.required' => 'Longitude is required.',
+            'lng.numeric' => 'Longitude must be a number.',
+            'lng.between' => 'Longitude must be between -180 and 180.',
+            'radius_km.required' => 'Radius is required.',
+            'radius_km.numeric' => 'Radius must be a number.',
+            'radius_km.between' => 'The radius must be between 0.5 and 25 km.',
+            'duration_type.required' => 'Choose a duration type.',
+            'duration_type.enum' => 'Choose a valid duration type.',
+            'hours.integer' => 'The duration in hours must be a whole number.',
+            'hours.between' => 'The duration must be between 1 and 72 hours.',
+            'hours.required_if' => 'Indicate how many hours the outage lasts.',
+            'description.string' => 'The description must be a string.',
+            'description.max' => 'The description cannot exceed 500 characters.',
         ];
     }
 

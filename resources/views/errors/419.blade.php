@@ -1,10 +1,10 @@
-<x-layouts.app title="Sesión expirada" :nav="false" :centered="true">
-    <x-window class="mx-auto w-full max-w-xl" title="419 · sesión expirada">
+<x-layouts.app title="Session expired" :nav="false" :centered="true">
+    <x-window class="mx-auto w-full max-w-xl" title="419 · session expired">
         <div class="flex flex-col items-center gap-3 px-6 py-16 text-center">
             <span class="font-mono text-xs uppercase tracking-widest text-text-muted">Error 419</span>
-            <h1 class="text-3xl font-semibold tracking-tight text-text">La sesión expiró</h1>
-            <p class="max-w-md text-sm text-text-muted">Vuelve a cargar la página e inténtalo de nuevo.</p>
-            <a href="{{ url('/') }}" class="mt-4 font-mono text-xs uppercase tracking-widest text-text underline-offset-4 hover:underline focus-visible:underline">Volver al inicio</a>
+            <h1 class="text-3xl font-semibold tracking-tight text-text">Your session has expired</h1>
+            <p class="max-w-md text-sm text-text-muted">Reload the page and try again.</p>
+            <a href="{{ url('/') }}" class="mt-4 font-mono text-xs uppercase tracking-widest text-text underline-offset-4 hover:underline focus-visible:underline">Back to home</a>
         </div>
     </x-window>
 </x-layouts.app>

@@ -29,7 +29,7 @@ final class OutageMapRateLimitTest extends TestCase
         $response = $this->getJson(self::URL)
             ->assertStatus(429)
             ->assertHeader('Retry-After')
-            ->assertJsonPath('message', 'Demasiadas solicitudes. Intenta de nuevo en unos segundos.');
+            ->assertJsonPath('message', 'Too many requests. Try again in a few seconds.');
 
         $this->assertGreaterThan(0, (int) $response->headers->get('Retry-After'));
         // X-RateLimit-*: [NOT VERIFIED] until seen in a real response.

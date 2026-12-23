@@ -28,7 +28,7 @@ use Livewire\Component;
  *
  * @property-read Outage $outage
  */
-#[Layout('components.layouts.app', ['title' => 'Editar reporte'])]
+#[Layout('components.layouts.app', ['title' => 'Edit report'])]
 final class Edit extends Component
 {
     use MapsActionErrors;
@@ -153,7 +153,7 @@ final class Edit extends Component
             // Only the owner's expired report gets a friendly message; a
             // foreign one keeps its 403 (D154).
             if ($this->outage->user_id === $this->actor()->id) {
-                $this->addError('form.hours', 'Este corte ya venció y no se puede editar.');
+                $this->addError('form.hours', 'This outage has already expired and cannot be edited.');
 
                 return;
             }
@@ -168,7 +168,7 @@ final class Edit extends Component
         // Invalidates the #[Computed] so the page shows the saved values: the
         // report and both previews derived from it (expiry and remaining hours).
         unset($this->outage, $this->previewExpiresAt, $this->previewRemainingHours);
-        session()->flash('status', 'Reporte actualizado.');
+        session()->flash('status', 'Report updated.');
     }
 
     public function close(CloseOutage $action): void
@@ -177,7 +177,7 @@ final class Edit extends Component
             $action->handle($this->actor(), $this->outage);
         } catch (AuthorizationException $exception) {
             if ($this->outage->user_id === $this->actor()->id) {
-                $this->addError('close', 'Este corte ya venció: no se puede cerrar.');
+                $this->addError('close', 'This outage has already expired: it cannot be closed.');
 
                 return;
             }
@@ -186,7 +186,7 @@ final class Edit extends Component
         }
 
         // The closed report is no longer editable: back to the listing (D160).
-        session()->flash('status', 'La electricidad ha vuelto.');
+        session()->flash('status', 'Power is back.');
         $this->redirect(route('reports.index'));
     }
 

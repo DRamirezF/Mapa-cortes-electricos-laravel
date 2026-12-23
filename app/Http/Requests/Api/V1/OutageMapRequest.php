@@ -54,10 +54,10 @@ final class OutageMapRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'bbox.required' => 'El parámetro bbox es obligatorio.',
-            'bbox.string' => 'El bbox debe ser texto.',
-            'bbox.max' => 'El bbox es demasiado largo.',
-            'bbox.regex' => 'El bbox debe tener el formato minLng,minLat,maxLng,maxLat.',
+            'bbox.required' => 'The bbox parameter is required.',
+            'bbox.string' => 'The bbox must be a string.',
+            'bbox.max' => 'The bbox is too long.',
+            'bbox.regex' => 'The bbox must have the format minLng,minLat,maxLng,maxLat.',
         ];
     }
 
@@ -78,13 +78,13 @@ final class OutageMapRequest extends FormRequest
                 $bbox = MapBbox::fromString($this->string('bbox')->toString());
 
                 if (! $bbox->isOrdered()) {
-                    $validator->errors()->add('bbox', 'El bbox debe cumplir minLng < maxLng y minLat < maxLat.');
+                    $validator->errors()->add('bbox', 'The bbox must satisfy minLng < maxLng and minLat < maxLat.');
 
                     return;
                 }
 
                 if (! $bbox->isInRange()) {
-                    $validator->errors()->add('bbox', 'El bbox está fuera de rango: latitud -90..90 y longitud -180..180.');
+                    $validator->errors()->add('bbox', 'The bbox is out of range: latitude -90..90 and longitude -180..180.');
 
                     return;
                 }
@@ -94,7 +94,7 @@ final class OutageMapRequest extends FormRequest
 
                 // Fail closed: without a valid configuration the bbox is rejected.
                 if ($maxArea <= 0 || $maxSpan <= 0 || ! $bbox->isWithinArea($maxArea, $maxSpan)) {
-                    $validator->errors()->add('bbox', 'El área visible es demasiado grande; acerca el mapa.');
+                    $validator->errors()->add('bbox', 'The visible area is too large; zoom the map in.');
 
                     return;
                 }
@@ -113,7 +113,7 @@ final class OutageMapRequest extends FormRequest
     public function bbox(): MapBbox
     {
         if ($this->bbox === null) {
-            throw new LogicException('bbox() solo está disponible con la solicitud validada.');
+            throw new LogicException('bbox() is only available with the validated request.');
         }
 
         return $this->bbox;

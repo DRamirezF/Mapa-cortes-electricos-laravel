@@ -54,7 +54,7 @@ final class ActionResultTest extends TestCase
             'radius_km' => 7.5,
             'duration_type' => 'fixed',
             'hours' => 2,
-            'description' => 'Editado',
+            'description' => 'Edited',
         ]));
 
         $this->assertCoordinates($updated);

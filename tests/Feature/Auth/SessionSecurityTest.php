@@ -78,8 +78,8 @@ class SessionSecurityTest extends TestCase
             'body on register' => [
                 '/register',
                 [
-                    'name' => 'Nueva Persona',
-                    'email' => 'nueva@example.com',
+                    'name' => 'New Person',
+                    'email' => 'new@example.com',
                     'password' => 'Secreta123',
                     'password_confirmation' => 'Secreta123',
                     'redirect' => '//evil.test',

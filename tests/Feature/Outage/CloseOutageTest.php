@@ -33,12 +33,12 @@ final class CloseOutageTest extends TestCase
         try {
             $callback();
         } catch (\Throwable $thrown) {
-            $this->assertInstanceOf($expected, $thrown, sprintf('Se lanzó %s en lugar de %s.', $thrown::class, $expected));
+            $this->assertInstanceOf($expected, $thrown, sprintf('Threw %s instead of %s.', $thrown::class, $expected));
 
             return $thrown;
         }
 
-        $this->fail(sprintf('Se esperaba %s y no se lanzó nada.', $expected));
+        $this->fail(sprintf('Expected %s but nothing was thrown.', $expected));
     }
 
     /**

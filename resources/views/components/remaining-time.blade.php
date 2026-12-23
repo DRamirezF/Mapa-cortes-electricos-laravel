@@ -11,11 +11,11 @@
 @endphp
 
 @if ($closed)
-    <span class="font-mono text-xs text-text-muted">La electricidad ha vuelto</span>
+    <span class="font-mono text-xs text-text-muted">Power is back</span>
 @elseif ($expired)
-    <span class="font-mono text-xs text-text-muted">Vencido</span>
+    <span class="font-mono text-xs text-text-muted">Expired</span>
 @elseif ($untilClosed)
-    <span class="font-mono text-xs text-text-muted">hasta que se cierre</span>
+    <span class="font-mono text-xs text-text-muted">until closed</span>
 @else
     {{-- Contract with app.js: data-countdown + datetime, re-synced after the
          morph through the countdown:sync event (JS-07). --}}
@@ -39,7 +39,7 @@
                 if (Number.isNaN(date.getTime())) return;
                 const remaining = date.getTime() - Date.now();
                 if (0 >= remaining) {
-                    this.$el.textContent = 'Vencido';
+                    this.$el.textContent = 'Expired';
                     clearInterval(this.interval);
                     return;
                 }
