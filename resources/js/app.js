@@ -2,7 +2,7 @@ import { createOutageMap, destroyMap } from './map/outage-map';
 
 // El servidor imprime las fechas en UTC (<time datetime="...Z">) y aquí se
 // reemplazan por el texto formateado en la zona horaria del navegador (Intl).
-const formatter = new Intl.DateTimeFormat('es', {
+const timeFormatter = new Intl.DateTimeFormat('es', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -10,6 +10,25 @@ const formatter = new Intl.DateTimeFormat('es', {
     minute: '2-digit',
     timeZoneName: 'short',
 });
+
+// Un solo <time> se formatea; los inválidos quedan con el texto del servidor.
+const formatTime = (element) => {
+    const date = new Date(element.getAttribute('datetime'));
+
+    if (Number.isNaN(date.getTime())) {
+        return;
+    }
+
+    element.textContent = timeFormatter.format(date);
+};
+
+// Se re-aplica a un subárbol: al cargar la página y, vía el hook de morph de
+// Livewire, a los nodos que el morph crea o actualiza (JS-07). Los nodos de la
+// cuenta atrás quedan fuera: su texto lo administra el componente `countdown`
+// (el formateo absoluto lo pisaría).
+const formatTimes = (root = document) => {
+    root.querySelectorAll('time[datetime]:not([data-countdown])').forEach(formatTime);
+};
 
 // Formularios con envío deshabilitado hasta que todos sus campos sean válidos,
 // con el error de cada campo visible en cuanto se toca. Es una mejora
@@ -196,15 +215,7 @@ document.querySelectorAll('[data-password-toggle]').forEach((button) => {
     });
 });
 
-document.querySelectorAll('time[datetime]').forEach((element) => {
-    const date = new Date(element.getAttribute('datetime'));
-
-    if (Number.isNaN(date.getTime())) {
-        return;
-    }
-
-    element.textContent = formatter.format(date);
-});
+formatTimes();
 
 // Menú móvil: el botón hamburguesa muestra u oculta los enlaces del nav.
 // aria-expanded guarda el estado; Escape cierra devolviendo el foco, un clic
@@ -278,6 +289,189 @@ document.querySelectorAll('[data-countdown]').forEach((element) => {
         window.setTimeout(() => window.location.assign(target), 1000);
     }, 1000);
 });
+
+// M09: puente Alpine ↔ Livewire ↔ mapa (D147, D150, D168).
+// `alpine:init` puede haber pasado antes de evaluar este módulo (el script de
+// Livewire es clásico y este módulo es `defer`): el flag hace idempotente el
+// registro y se escuchan los dos eventos.
+const formatRemaining = (milliseconds) => {
+    const totalMinutes = Math.max(1, Math.round(milliseconds / 60000));
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+
+    if (hours === 0) {
+        return `${minutes} min`;
+    }
+
+    if (minutes === 0) {
+        return `${hours} h`;
+    }
+
+    return `${hours} h ${minutes} min`;
+};
+
+const registerAlpine = () => {
+    if (! window.Alpine || window.Alpine.__sddRegistered) {
+        return;
+    }
+
+    window.Alpine.__sddRegistered = true;
+
+    // Cuenta atrás del tiempo restante: una sola fuente (el `datetime` en UTC
+    // que imprime el servidor) y un intervalo que se limpia al destruirse.
+    window.Alpine.data('countdown', () => ({
+        interval: null,
+
+        init() {
+            this.sync();
+            this.interval = window.setInterval(() => this.paint(), 30000);
+        },
+
+        destroy() {
+            window.clearInterval(this.interval);
+        },
+
+        // Se re-lee el atributo: el morph puede haber cambiado la fecha.
+        sync() {
+            this.paint();
+        },
+
+        paint() {
+            const date = new Date(this.$el.getAttribute('datetime'));
+
+            if (Number.isNaN(date.getTime())) {
+                return;
+            }
+
+            const remaining = date.getTime() - Date.now();
+
+            if (remaining <= 0) {
+                this.$el.textContent = 'Vencido';
+                window.clearInterval(this.interval);
+
+                return;
+            }
+
+            this.$el.textContent = formatRemaining(remaining);
+        },
+    }));
+
+    // Puente del formulario de creación: el mapa avisa una vez por gesto y acá
+    // se sincroniza el formulario (un request) y se reenvía el radio. El
+    // slider NO toca `$wire`: solo dibuja y actualiza el texto (T20).
+    //
+    // Contrato de la vista: `x-ref="map"` en <x-map>, `x-ref="radius"` (o
+    // `[data-radius-slider]`) en el input range, `[data-radius-value]` en el
+    // texto del radio y `x-on:input="previewRadius($event.target.value)"`.
+    window.Alpine.data('outagePicker', () => ({
+        pointListener: null,
+
+        init() {
+            this.pointListener = (event) => this.selectPoint(event.detail ?? {});
+            this.$el.addEventListener('map:point-selected', this.pointListener);
+        },
+
+        destroy() {
+            this.$el.removeEventListener('map:point-selected', this.pointListener);
+        },
+
+        map() {
+            return this.$refs.map ?? this.$el.querySelector('[data-map]');
+        },
+
+        slider() {
+            return this.$refs.radius ?? this.$el.querySelector('[data-radius-slider]');
+        },
+
+        radiusKm() {
+            const slider = this.slider();
+            const km = slider ? Number(slider.value) : NaN;
+
+            return Number.isFinite(km) ? km : null;
+        },
+
+        dispatchRadius(km) {
+            const map = this.map();
+
+            if (! map || ! Number.isFinite(km)) {
+                return;
+            }
+
+            map.dispatchEvent(new CustomEvent('map:set-radius', { detail: { km } }));
+        },
+
+        selectPoint({ lat, lng }) {
+            if (! Number.isFinite(lat) || ! Number.isFinite(lng)) {
+                return;
+            }
+
+            this.$wire.setPoint(lat, lng);
+
+            const km = this.radiusKm();
+
+            if (km !== null) {
+                this.dispatchRadius(km);
+            }
+        },
+
+        previewRadius(value) {
+            const km = Number(value);
+
+            if (! Number.isFinite(km)) {
+                return;
+            }
+
+            const output = this.$el.querySelector('[data-radius-value]');
+
+            if (output) {
+                output.textContent = `${km.toLocaleString('es', { maximumFractionDigits: 1 })} km`;
+            }
+
+            this.dispatchRadius(km);
+        },
+    }));
+};
+
+document.addEventListener('alpine:init', registerAlpine);
+document.addEventListener('livewire:init', registerAlpine);
+registerAlpine();
+
+// Hook de morph (JS-07): los <time> que el morph crea o actualiza se vuelven a
+// formatear; los de cuenta atrás se re-sincronizan con su fecha nueva.
+const registerLivewireHooks = () => {
+    if (! window.Livewire || window.Livewire.__sddMorphHook) {
+        return;
+    }
+
+    window.Livewire.__sddMorphHook = true;
+
+    window.Livewire.hook('morph.updated', ({ el }) => {
+        if (! (el instanceof HTMLElement)) {
+            return;
+        }
+
+        const times = el.matches('time[datetime]')
+            ? [el]
+            : Array.from(el.querySelectorAll('time[datetime]'));
+
+        const ancestor = el.closest('time[datetime]');
+
+        if (times.length === 0 && ancestor) {
+            times.push(ancestor);
+        }
+
+        times.forEach((time) => {
+            if (time.hasAttribute('data-countdown')) {
+                time.dispatchEvent(new CustomEvent('countdown:sync'));
+            } else {
+                formatTime(time);
+            }
+        });
+    });
+};
+
+document.addEventListener('livewire:init', registerLivewireHooks);
+registerLivewireHooks();
 
 // M08: arranque del mapa. El adaptador (resources/js/map/outage-map.js) es el
 // único que conoce Leaflet; acá solo se instancia por contenedor. La
