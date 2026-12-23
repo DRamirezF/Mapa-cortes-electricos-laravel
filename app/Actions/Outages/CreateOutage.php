@@ -11,9 +11,11 @@ use App\Exceptions\Outages\TooManyActiveOutages;
 use App\Exceptions\Outages\TooManyOutages;
 use App\Models\Outage;
 use App\Models\User;
+use App\Support\OutageMapCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Throwable;
 
 /**
  * Creates an outage from an already validated payload (D95, D97).
@@ -25,7 +27,7 @@ final class CreateOutage
         $maxPerHour = (int) config('outages.max_per_hour');
         $maxActive = (int) config('outages.max_active');
 
-        return DB::transaction(function () use ($user, $data, $maxPerHour, $maxActive): Outage {
+        $outage = DB::transaction(function () use ($user, $data, $maxPerHour, $maxActive): Outage {
             // Serialize submissions per user: the second request must see the
             // first one's attempts and rows (D12, D129, REQ-11).
             $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
@@ -105,6 +107,25 @@ final class CreateOutage
 
             return $created;
         });
+
+        // After the commit, never inside: inside the transaction the
+        // pre-commit state would be cached.
+        $this->invalidateMap();
+
+        return $outage;
+    }
+
+    /**
+     * A cache failure must not turn a committed write into a 500: the
+     * staleness is bounded by the short TTL.
+     */
+    private function invalidateMap(): void
+    {
+        try {
+            OutageMapCache::flush();
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**
