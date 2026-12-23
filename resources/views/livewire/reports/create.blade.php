@@ -107,7 +107,18 @@
             </div>
 
             @if ($this->form->duration_type === 'fixed')
-                <x-field name="form.hours" label="Horas" type="number" wire:model="form.hours" min="{{ $minHours }}" max="{{ $maxHours }}" />
+                <x-field
+                    name="form.hours"
+                    label="Horas"
+                    type="number"
+                    wire:model="form.hours"
+                    min="{{ $minHours }}"
+                    max="{{ $maxHours }}"
+                    x-on:change="
+                        const clamped = Math.min({{ $maxHours }}, Math.max({{ $minHours }}, Number($event.target.value) || {{ $minHours }}));
+                        $event.target.value = clamped;
+                        $event.target.dispatchEvent(new Event('input', { bubbles: true }));
+                    " />
             @endif
         </div>
 
