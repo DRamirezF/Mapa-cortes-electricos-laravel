@@ -146,7 +146,7 @@ Páginas y endpoints:
 
 | Método | Ruta | Nombre | Auth | Qué hace | Respuesta principal |
 |---|---|---|---|---|---|
-| GET | `/` | `home` | pública | Portada provisional (D72); la definitiva es de M10: hero, «cómo funciona» y mapa público | `200` HTML |
+| GET | `/` | `home` | pública | Portada: hero, «cómo funciona» y mapa público (M10) | `200` HTML |
 | GET | `/mapa` | `outages.map` | pública | Mapa público completo con detalle | `200` HTML |
 | GET | `/login` | `login` | `guest` | Formulario de inicio de sesión | `200` HTML · `302` si ya está logueado |
 | POST | `/login` | `login.store` | `guest` + throttle | Fortify | `302` → home · `302` → login con error · `429` límite |
