@@ -37,7 +37,10 @@ final class OutageMapEndpointTest extends TestCase
 
     public function test_unknown_api_route_returns_json_404(): void
     {
-        $response = $this->getJson('/api/v1/nope')->assertNotFound();
+        // No Accept header on purpose: the api/* group must render JSON 404
+        // even when the client does not ask for it (T-A6), which getJson
+        // would mask by sending Accept: application/json.
+        $response = $this->get('/api/v1/nope')->assertNotFound();
 
         $this->assertStringStartsWith('application/json', (string) $response->headers->get('Content-Type'));
     }
@@ -120,7 +123,7 @@ final class OutageMapEndpointTest extends TestCase
         $this->freezeSecond();
         $outage = Outage::factory()->covering(-34.60, -58.38, 1000)->create();
 
-        $item = $this->getJson(self::URL.'?bbox='.self::BBOX)->json('data.0');
+        $item = $this->getJson(self::URL.'?bbox='.self::BBOX)->assertOk()->json('data.0');
 
         $this->assertSame($outage->created_at->toIso8601ZuluString(), $item['started_at']);
         $this->assertSame($outage->expires_at->toIso8601ZuluString(), $item['expires_at']);
@@ -148,7 +151,12 @@ final class OutageMapEndpointTest extends TestCase
     public function test_cache_control_is_set_on_success_only(): void
     {
         $ok = $this->getJson(self::URL.'?bbox='.self::BBOX)->assertOk();
-        $this->assertSame('public, max-age='.config('map.cache_ttl'), $ok->headers->get('Cache-Control'));
+
+        // Symfony sorts the Cache-Control directives alphabetically, so the
+        // raw header reads "max-age=10, public": assert the directives, not their order.
+        $directives = explode(', ', (string) $ok->headers->get('Cache-Control'));
+        sort($directives);
+        $this->assertSame(['max-age='.config('map.cache_ttl'), 'public'], $directives);
 
         $invalid = $this->getJson(self::URL.'?bbox=abc')->assertStatus(422);
         $this->assertStringNotContainsString('max-age', (string) $invalid->headers->get('Cache-Control'));

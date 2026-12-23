@@ -122,7 +122,7 @@ final class OutageMapQueryTest extends TestCase
         $a = Outage::factory()->covering(-34.60, -58.38, 1000)->create(['created_at' => now()]);
         $b = Outage::factory()->covering(-34.60, -58.38, 1000)->create(['created_at' => now()]);
 
-        $ids = $this->getJson(self::URL)->json('data.*.id');
+        $ids = $this->getJson(self::URL)->assertOk()->json('data.*.id');
         $expected = collect([$a->id, $b->id])->sortDesc()->values()->all();
 
         $this->assertSame($expected, $ids);
