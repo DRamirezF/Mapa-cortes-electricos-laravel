@@ -20,9 +20,33 @@ final class CreateReportTest extends TestCase
 {
     public function test_the_form_rules_come_from_the_shared_outage_rules(): void
     {
+        $shared = OutageRules::rules();
         $rules = Livewire::test(FormHarness::class)->instance()->form->getRules();
 
-        $this->assertSame(array_keys(OutageRules::rules()), array_keys($rules));
+        $this->assertSame(array_keys($shared), array_keys($rules));
+
+        foreach ($shared as $field => $sharedRules) {
+            $this->assertSame(
+                $this->normalizeRules($sharedRules),
+                $this->normalizeRules($rules[$field]),
+                "Rules for '{$field}' diverge from OutageRules.",
+            );
+        }
+    }
+
+    /**
+     * Rule objects (e.g. Rule::enum) are value objects compared by identity;
+     * normalize them to strings so the comparison stays strict.
+     *
+     * @param  array<int, mixed>  $rules
+     * @return array<int, string>
+     */
+    private function normalizeRules(array $rules): array
+    {
+        return array_map(
+            static fn (mixed $rule): string => is_object($rule) ? $rule::class.':'.$rule : (string) $rule,
+            $rules,
+        );
     }
 
     public function test_the_radius_is_rejected_outside_the_allowed_range(): void
@@ -107,8 +131,20 @@ final class CreateReportTest extends TestCase
             ->assertSee('Hola')
             ->assertSee('aria-invalid="true"', false)
             ->assertSee('aria-describedby="form.description-error"', false)
+            ->assertSee('role="alert"', false)
             ->assertSee('id="form.description-error"', false)
             ->assertSee('La descripción no puede superar los 500 caracteres.');
+    }
+
+    public function test_the_textarea_omits_error_attributes_when_valid(): void
+    {
+        $this->withViewErrors([])
+            ->blade('<x-textarea name="form.description" label="Descripción">Hola</x-textarea>')
+            ->assertSee('<textarea', false)
+            ->assertSee('Hola')
+            ->assertDontSee('aria-invalid', false)
+            ->assertDontSee('aria-describedby', false)
+            ->assertDontSee('role="alert"', false);
     }
 
     private function validForm(): Testable
