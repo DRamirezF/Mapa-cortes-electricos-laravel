@@ -52,10 +52,14 @@ class PublicMapTest extends TestCase
     /** PM-09: el mapa declara su altura por clase, nunca por style inline. */
     public function test_the_map_declares_its_height_with_classes(): void
     {
-        $response = $this->get('/mapa')->assertOk();
+        $pages = ['/' => 'h-80', '/mapa' => 'h-[60dvh]'];
 
-        $response->assertSee('h-[60dvh]', false);
-        $this->assertStringNotContainsString('style="height', $response->getContent());
+        foreach ($pages as $uri => $class) {
+            $response = $this->get($uri)->assertOk();
+
+            $response->assertSee($class, false);
+            $this->assertStringNotContainsString('style="height', $response->getContent());
+        }
     }
 
     /** PM-10: regiones accesibles del panel (contador live, lista oculta, noscript). */
@@ -73,5 +77,30 @@ class PublicMapTest extends TestCase
         $this->assertMatchesRegularExpression('/data-map-counter[^>]*role="status"/', $html);
         $this->assertMatchesRegularExpression('/data-map-counter[^>]*aria-live="polite"/', $html);
         $this->assertStringContainsString('data-map-list-section hidden', $html);
+    }
+
+    /** PM-03: la portada tiene hero, pasos numerados y mapa público. */
+    public function test_the_home_shows_the_hero_the_steps_and_the_public_map(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertViewIs('welcome')
+            ->assertSee('Cómo funciona')
+            ->assertSeeInOrder(['01', '02', '03'])
+            ->assertSee('data-map="public"', false)
+            ->assertSee('aria-label="Mapa de cortes eléctricos"', false)
+            ->assertSee('<noscript>', false)
+            ->assertSee('necesitan JavaScript');
+    }
+
+    /** PM-11: la portada enlaza a la página completa del mapa. */
+    public function test_the_home_links_to_the_full_map_page(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/<a href="'.preg_quote(url('/mapa'), '/').'"[^>]*>\s*Ver el mapa completo/',
+            $html,
+        );
     }
 }
