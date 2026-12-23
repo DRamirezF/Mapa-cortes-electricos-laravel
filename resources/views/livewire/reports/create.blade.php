@@ -21,6 +21,7 @@
         class="flex flex-col gap-5"
         x-data="{
             pointListener: null,
+            radius: {{ $this->form->radius_km }},
             init() {
                 this.pointListener = (event) => this.selectPoint(event.detail ?? {});
                 this.$el.addEventListener('map:point-selected', this.pointListener);
@@ -53,8 +54,7 @@
             previewRadius(value) {
                 const km = Number(value);
                 if (! Number.isFinite(km)) return;
-                const output = this.$el.querySelector('[data-radius-value]');
-                if (output) output.textContent = km.toLocaleString('es', { maximumFractionDigits: 1 }) + ' km';
+                this.radius = km;
                 this.dispatchRadius(km);
             }
         }"
@@ -88,7 +88,7 @@
                 wire:model="form.radius_km"
                 x-on:input="previewRadius($event.target.value)"
                 class="w-full accent-accent">
-            <span data-radius-value class="font-mono text-[11px] uppercase tracking-widest text-text-muted">{{ $this->form->radius_km }} km</span>
+            <span data-radius-value x-text="radius.toLocaleString('es', { maximumFractionDigits: 1 }) + ' km'" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">{{ $this->form->radius_km }} km</span>
             @error('form.radius_km')
                 <p id="form.radius_km-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
             @enderror
