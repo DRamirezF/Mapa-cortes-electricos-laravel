@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature\Reports;
 
 use App\Livewire\Forms\OutageForm;
+use App\Livewire\Reports\Create;
+use App\Models\Outage;
+use App\Models\User;
 use App\Support\OutageRules;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -18,6 +23,8 @@ use Tests\TestCase;
  */
 final class CreateReportTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_the_form_rules_come_from_the_shared_outage_rules(): void
     {
         $shared = OutageRules::rules();
@@ -110,8 +117,9 @@ final class CreateReportTest extends TestCase
     public function test_the_description_is_optional(): void
     {
         $this->validForm()
+            ->set('form.description', '')
             ->call('save')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors('form.description');
     }
 
     public function test_the_location_is_required_to_validate(): void
@@ -141,10 +149,171 @@ final class CreateReportTest extends TestCase
         $this->withViewErrors([])
             ->blade('<x-textarea name="form.description" label="Descripción">Hola</x-textarea>')
             ->assertSee('<textarea', false)
+            ->assertSee('rows="4"', false)
             ->assertSee('Hola')
             ->assertDontSee('aria-invalid', false)
             ->assertDontSee('aria-describedby', false)
             ->assertDontSee('role="alert"', false);
+    }
+
+    public function test_creating_a_valid_report_persists_it_for_the_authenticated_user(): void
+    {
+        $user = User::factory()->create();
+
+        $this->validCreate($user)
+            ->set('form.description', 'Corte en el centro')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('reports.index'));
+
+        $this->assertDatabaseHas('outages', [
+            'user_id' => $user->id,
+            'radius_m' => 5000,
+            'description' => 'Corte en el centro',
+        ]);
+    }
+
+    public function test_creation_is_rejected_with_invalid_data(): void
+    {
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)
+            ->test(Create::class)
+            ->set('form.lat', null)
+            ->set('form.lng', null)
+            ->set('form.radius_km', 30)
+            ->set('form.hours', 0)
+            ->set('form.description', str_repeat('a', 501))
+            ->call('save')
+            ->assertHasErrors([
+                'form.lat',
+                'form.lng',
+                'form.radius_km',
+                'form.hours',
+                'form.description',
+            ]);
+
+        $this->assertDatabaseCount('outages', 0);
+    }
+
+    public function test_setting_the_point_stores_coordinates_in_the_form(): void
+    {
+        $user = User::factory()->create();
+
+        Outage::factory()->for($user)->active()->covering(-34.60, -58.38)->create();
+
+        Livewire::actingAs($user)
+            ->test(Create::class)
+            ->call('setPoint', -34.60, -58.38)
+            ->assertSet('form.lat', -34.60)
+            ->assertSet('form.lng', -58.38)
+            ->assertSet('nearbyCount', 1);
+    }
+
+    public function test_the_radius_limits_come_from_the_shared_rules(): void
+    {
+        Livewire::actingAs(User::factory()->create())
+            ->test(Create::class)
+            ->assertSeeHtml('min="'.OutageRules::MIN_RADIUS_KM.'"')
+            ->assertSeeHtml('max="'.OutageRules::MAX_RADIUS_KM.'"')
+            ->assertSeeHtml('step="'.OutageRules::MIN_RADIUS_KM.'"')
+            ->assertSeeHtml('maxlength="'.OutageRules::MAX_DESCRIPTION.'"');
+    }
+
+    public function test_saving_goes_through_the_create_action(): void
+    {
+        $user = User::factory()->create();
+        $key = "outages:create:{$user->id}";
+
+        RateLimiter::clear($key);
+
+        $this->validCreate($user)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        // Only CreateOutage consumes quota (D26): a direct Eloquent insert
+        // would leave the limiter untouched, so the hit proves delegation.
+        $this->assertSame(1, RateLimiter::attempts($key));
+        $this->assertDatabaseCount('outages', 1);
+    }
+
+    public function test_hitting_the_active_reports_limit_shows_a_limit_error(): void
+    {
+        config(['outages.max_active' => 1]);
+
+        $user = User::factory()->create();
+
+        Outage::factory()->for($user)->active()->create();
+
+        $this->validCreate($user)
+            ->call('save')
+            ->assertHasErrors('limit');
+
+        $this->assertDatabaseCount('outages', 1);
+    }
+
+    public function test_hitting_the_creation_rate_limit_shows_a_limit_error(): void
+    {
+        config(['outages.max_per_hour' => 1]);
+
+        $user = User::factory()->create();
+        $key = "outages:create:{$user->id}";
+
+        RateLimiter::clear($key);
+        RateLimiter::hit($key, 3600);
+
+        $this->validCreate($user)
+            ->call('save')
+            ->assertHasErrors('limit');
+
+        $this->assertDatabaseCount('outages', 0);
+    }
+
+    public function test_the_map_container_is_isolated_from_the_morph(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('reports.create'))
+            ->assertOk()
+            ->assertSeeHtml('wire:ignore')
+            ->assertSeeHtml('data-map="picker"');
+    }
+
+    public function test_the_save_button_shows_a_loading_state(): void
+    {
+        Livewire::actingAs(User::factory()->create())
+            ->test(Create::class)
+            ->assertSeeHtml('wire:loading')
+            ->assertSeeHtml('wire:target="save"');
+    }
+
+    public function test_each_field_renders_its_inline_error(): void
+    {
+        Livewire::actingAs(User::factory()->create())
+            ->test(Create::class)
+            ->set('form.lat', null)
+            ->set('form.lng', null)
+            ->set('form.radius_km', 30)
+            ->set('form.hours', 0)
+            ->set('form.description', str_repeat('a', 501))
+            ->call('save')
+            ->assertSee('La latitud es obligatoria.')
+            ->assertSee('La longitud es obligatoria.')
+            ->assertSee('El radio debe estar entre 0,5 y 25 km.')
+            ->assertSee('La duración debe estar entre 1 y 72 horas.')
+            ->assertSee('La descripción no puede superar los 500 caracteres.');
+    }
+
+    public function test_the_map_contract_is_documented(): void
+    {
+        $source = (string) file_get_contents(resource_path('js/map/outage-map.js'));
+
+        foreach (['map:point-selected', 'map:radius-changed', 'map:set-point', 'map:set-radius'] as $event) {
+            $this->assertStringContainsString($event, $source, "The {$event} contract is not documented.");
+        }
+
+        $this->assertStringContainsString('Comandos', $source);
     }
 
     private function validForm(): Testable
@@ -152,6 +321,17 @@ final class CreateReportTest extends TestCase
         return Livewire::test(FormHarness::class)
             ->set('form.lat', -34.60)
             ->set('form.lng', -58.38);
+    }
+
+    private function validCreate(User $user): Testable
+    {
+        return Livewire::actingAs($user)
+            ->test(Create::class)
+            ->set('form.lat', -34.60)
+            ->set('form.lng', -58.38)
+            ->set('form.radius_km', 5)
+            ->set('form.duration_type', 'fixed')
+            ->set('form.hours', 24);
     }
 }
 
