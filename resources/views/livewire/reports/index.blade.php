@@ -51,7 +51,7 @@
         </ul>
 
         <div>
-            {{ $this->outages->links() }}
+            {{ $this->outages->links('components.pagination') }}
         </div>
     @endif
 </div>
