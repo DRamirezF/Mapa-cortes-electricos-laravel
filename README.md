@@ -68,6 +68,25 @@ docker compose exec app composer check                # Pint + PHPStan + tests
 Los tests corren contra PostgreSQL real, en la base `testing` (nunca contra `mapa`),
 configurada en `phpunit.xml`.
 
+### Scheduler y colas
+
+El contenedor `scheduler` corre `schedule:work` (despierta cada minuto) y el `worker` corre
+`queue:work` en bucle. Para probarlos a mano:
+
+```powershell
+docker compose exec scheduler php artisan schedule:list             # tareas programadas y próxima ejecución
+docker compose exec scheduler php artisan schedule:run              # corre ahora las tareas pendientes (cortes vencidos: expires_at <= now())
+docker compose exec worker php artisan queue:work redis --once      # procesa un solo job de la cola
+```
+
+`schedule:list` muestra `App\Jobs\ExpireOutages` con `* * * * *`: la expiración de cortes
+vencidos (ADR 03). `schedule:run` encola el job y `queue:work --once` lo procesa; si el
+`worker` de fondo ya lo tomó, la cola está vacía y el comando termina sin imprimir nada.
+
+Si `schedule:run` responde `Skipping [...] because the command already ran on another
+server` es el lock de `onOneServer()`: el `schedule:work` de fondo corrió la tarea en ese
+mismo minuto. No es un error; se reintenta al minuto siguiente.
+
 ### Migraciones y seeders
 
 ```powershell
