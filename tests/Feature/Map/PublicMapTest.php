@@ -48,4 +48,30 @@ class PublicMapTest extends TestCase
             ->assertOk()
             ->assertSee('<title>Mapa · '.config('app.name').'</title>', false);
     }
+
+    /** PM-09: el mapa declara su altura por clase, nunca por style inline. */
+    public function test_the_map_declares_its_height_with_classes(): void
+    {
+        $response = $this->get('/mapa')->assertOk();
+
+        $response->assertSee('h-[60dvh]', false);
+        $this->assertStringNotContainsString('style="height', $response->getContent());
+    }
+
+    /** PM-10: regiones accesibles del panel (contador live, lista oculta, noscript). */
+    public function test_the_map_panel_exposes_the_accessible_status_regions(): void
+    {
+        $response = $this->get('/mapa')->assertOk();
+
+        $response
+            ->assertSee('aria-label="Mapa de cortes eléctricos"', false)
+            ->assertSee('<noscript>', false)
+            ->assertSee('data-map-list-section', false);
+
+        $html = $response->getContent();
+
+        $this->assertMatchesRegularExpression('/data-map-counter[^>]*role="status"/', $html);
+        $this->assertMatchesRegularExpression('/data-map-counter[^>]*aria-live="polite"/', $html);
+        $this->assertStringContainsString('data-map-list-section hidden', $html);
+    }
 }
