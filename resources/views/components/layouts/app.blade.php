@@ -17,15 +17,18 @@
                 <button type="button" id="nav-toggle" aria-controls="main-nav" aria-expanded="false" aria-label="Abrir menú" class="font-mono text-lg leading-none text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:hidden">☰</button>
                 @php
                     $link = 'hover:text-text hover:font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+                    // La sección actual se resalta (y ya lleva aria-current="page").
+                    $active = 'font-semibold text-text';
+                    $for = fn (string $pattern) => request()->routeIs($pattern) ? $active : $link;
                     // En móvil cada enlace ocupa el ancho y 44 px de alto táctil; desde md vuelve al tamaño compacto.
                     $item = 'block w-full py-3 text-sm md:w-auto md:py-0 md:text-[11px]';
                 @endphp
                 <div id="main-nav" class="absolute inset-x-0 top-full z-20 hidden w-full flex flex-col items-start gap-0 border-b border-border bg-bg px-4 py-2 font-mono text-[11px] uppercase tracking-widest text-text-muted shadow-sm md:static md:flex md:w-auto md:flex-row md:items-center md:gap-6 md:border-0 md:px-0 md:py-0 md:shadow-none">
-                    <a href="{{ url('/') }}" @if (request()->routeIs('home')) aria-current="page" @endif class="{{ $item }} {{ $link }}">Inicio</a>
-                    <a href="{{ url('/mapa') }}" @if (request()->routeIs('outages.map')) aria-current="page" @endif class="{{ $item }} {{ $link }}">Mapa</a>
+                    <a href="{{ url('/') }}" @if (request()->routeIs('home')) aria-current="page" @endif class="{{ $item }} {{ $for('home') }}">Inicio</a>
+                    <a href="{{ url('/mapa') }}" @if (request()->routeIs('outages.map')) aria-current="page" @endif class="{{ $item }} {{ $for('outages.map') }}">Mapa</a>
                     @auth
                         <div class="flex w-full flex-col items-start gap-0 md:w-auto md:flex-row md:items-center md:gap-6">
-                            <a href="{{ url('/reports') }}" @if (request()->routeIs('reports.index')) aria-current="page" @endif class="{{ $item }} {{ $link }}">Mis reportes</a>
+                            <a href="{{ url('/reports') }}" @if (request()->routeIs('reports.*')) aria-current="page" @endif class="{{ $item }} {{ $for('reports.*') }}">Mis reportes</a>
                             <form method="POST" action="{{ url('/logout') }}" class="w-full md:w-auto">
                                 @csrf
                                 <button type="submit" class="w-full text-left uppercase tracking-widest {{ $item }} {{ $link }}">Salir</button>
@@ -33,7 +36,7 @@
                         </div>
                     @else
                         <div class="flex w-full flex-col items-start gap-0 md:w-auto md:flex-row md:items-center md:gap-3">
-                            <a href="{{ url('/login') }}" @if (request()->routeIs('login')) aria-current="page" @endif class="{{ $item }} {{ $link }}">Iniciar sesión</a>
+                            <a href="{{ url('/login') }}" @if (request()->routeIs('login')) aria-current="page" @endif class="{{ $item }} {{ $for('login') }}">Iniciar sesión</a>
                             <span aria-hidden="true" class="h-px w-full bg-border md:h-3 md:w-px"></span>
                             <a href="{{ url('/register') }}" @if (request()->routeIs('register')) aria-current="page" @endif class="inline-flex w-full items-center justify-center rounded-[var(--radius)] border border-accent bg-accent-soft py-3 pl-3 pr-2.5 text-sm leading-none text-text hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:w-auto md:py-1 md:text-[11px]">Crear cuenta</a>
                         </div>
