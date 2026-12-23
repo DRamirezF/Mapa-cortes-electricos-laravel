@@ -87,7 +87,7 @@ function formatRadius(radiusM) {
     return `${radiusFormatter.format(metersToKm(radius))} km`;
 }
 
-function appendDetail(list, label, value) {
+function appendDetail(list, label, value, field = null) {
     const term = document.createElement('dt');
     term.className = 'text-text-muted';
     term.textContent = label;
@@ -95,6 +95,10 @@ function appendDetail(list, label, value) {
     const detail = document.createElement('dd');
     detail.className = 'font-semibold';
     detail.textContent = value;
+
+    if (field) {
+        detail.dataset.field = field;
+    }
 
     list.append(term, detail);
 }
@@ -106,7 +110,7 @@ function createOutagePopup(outage) {
     const list = document.createElement('dl');
 
     appendDetail(list, 'Inicio', formatDate(outage.started_at));
-    appendDetail(list, 'Restante', describeRemaining(outage));
+    appendDetail(list, 'Restante', describeRemaining(outage), 'remaining');
     appendDetail(list, 'Radio', formatRadius(outage.radius_m));
 
     container.append(list);
@@ -157,6 +161,29 @@ function readOutages(payload) {
     return Array.isArray(payload?.data) ? payload.data : [];
 }
 
+// Lista blanca pública (M06 ya no manda PII; esto es la segunda barrera): un
+// endpoint que filtrara un campo de más no lo propaga al DOM ni a los eventos.
+const PUBLIC_FIELDS = [
+    'id',
+    'lat',
+    'lng',
+    'radius_m',
+    'started_at',
+    'expires_at',
+    'duration_type',
+    'description',
+];
+
+function normalizeOutage(outage) {
+    const normalized = {};
+
+    for (const field of PUBLIC_FIELDS) {
+        normalized[field] = outage?.[field] ?? null;
+    }
+
+    return normalized;
+}
+
 // `Retry-After` puede venir en segundos o como fecha HTTP (RFC 9110).
 function parseRetryAfter(value) {
     if (!value) {
@@ -201,6 +228,14 @@ async function fetchOutages(url, signal) {
  *   hacer clic en el mapa (solo en modo `picker`).
  * - `map:radius-changed` → `detail: { km }`. Al dibujar o actualizar la vista
  *   previa del radio. Es informativo: el radio real se confirma al enviar.
+ * - `map:outages-loading` → `detail: { first }`. Al empezar un fetch que pasa
+ *   los guardas; `first` es `true` mientras no haya habido un payload exitoso.
+ * - `map:outages-updated` → `detail: { count, outages, changed }`. Tras cada
+ *   respuesta 200; `count` son los círculos dibujados y `changed` si la firma
+ *   cambió (los círculos se redibujaron). El vacío es `count === 0`.
+ * - `map:outages-error` → `detail: { status, retryAfterMs }`. Fetch fallido
+ *   (nunca un aborto de `destroy()`).
+ * - `map:tiles-error` → `detail: {}`. Primer error de teselas de la capa.
  *
  * Comandos que el adaptador ESCUCHA en el mismo elemento (los emite Alpine):
  *
@@ -275,7 +310,7 @@ export async function createOutageMap(element, options = {}) {
 
     const map = L.map(element).setView(options.center, options.zoom);
 
-    L.tileLayer(buildTileUrl(options.tileUrl, options.tileKey), {
+    const tileLayer = L.tileLayer(buildTileUrl(options.tileUrl, options.tileKey), {
         attribution: options.attribution,
     }).addTo(map);
 
@@ -301,10 +336,29 @@ export async function createOutageMap(element, options = {}) {
     let lastRadiusKm = null;
     let lastOutagesSignature = null;
     let openPopupId = null;
+    let drawnOutages = [];
+    let popupTicker = null;
+    let tilesErrorEmitted = false;
     const circlesById = new Map();
 
     function emit(name, detail) {
         element.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
+    }
+
+    // Un solo aviso de teselas por instancia: si OSM falla en todas las
+    // teselas, no queremos un evento por cada una.
+    tileLayer.on('tileerror', () => {
+        if (tilesErrorEmitted) {
+            return;
+        }
+
+        tilesErrorEmitted = true;
+        emit('map:tiles-error', {});
+    });
+
+    function stopPopupTicker() {
+        clearInterval(popupTicker);
+        popupTicker = null;
     }
 
     function setSelectedPoint(lat, lng) {
@@ -357,17 +411,21 @@ export async function createOutageMap(element, options = {}) {
         if (!Array.isArray(outages)) {
             outagesLayer.clearLayers();
             circlesById.clear();
+            drawnOutages = [];
             lastOutagesSignature = null;
 
-            return;
+            return false;
         }
+
+        // Se firma el payload NORMALIZADO: un campo extra no fuerza un
+        // redibujo si lo público no cambió.
+        const normalized = outages.map(normalizeOutage);
+        const signature = JSON.stringify(normalized);
 
         // Si el payload no cambió no se redibuja: evita cerrar el popup
         // abierto en cada poll (los círculos se recreaban idénticos).
-        const signature = JSON.stringify(outages);
-
         if (signature === lastOutagesSignature) {
-            return;
+            return false;
         }
 
         // Si el corte cuyo popup estaba abierto sigue en el payload, se
@@ -377,8 +435,9 @@ export async function createOutageMap(element, options = {}) {
         lastOutagesSignature = signature;
         outagesLayer.clearLayers();
         circlesById.clear();
+        drawnOutages = [];
 
-        outages.forEach((outage) => {
+        normalized.forEach((outage) => {
             const lat = Number(outage.lat);
             const lng = Number(outage.lng);
             const radius = Number(outage.radius_m);
@@ -394,20 +453,41 @@ export async function createOutageMap(element, options = {}) {
 
             circle.on('popupopen', () => {
                 openPopupId = id;
+                stopPopupTicker();
+
+                // El restante cambia con el reloj, no con los datos: se
+                // recalcula acá mientras el popup esté abierto.
+                if (outage.duration_type === 'until_closed') {
+                    return;
+                }
+
+                const remaining = circle.getPopup()?.getElement()?.querySelector('[data-field="remaining"]');
+
+                if (!remaining) {
+                    return;
+                }
+
+                popupTicker = setInterval(() => {
+                    remaining.textContent = describeRemaining(outage);
+                }, 30000);
             });
 
             circle.on('popupclose', () => {
                 if (openPopupId === id) {
                     openPopupId = null;
+                    stopPopupTicker();
                 }
             });
 
             circlesById.set(id, circle);
+            drawnOutages.push(outage);
         });
 
         if (reopenId !== null && circlesById.has(reopenId)) {
             circlesById.get(reopenId).openPopup();
         }
+
+        return true;
     }
 
     // Vista previa del radio: se dibuja sobre el punto elegido o, mientras no
@@ -510,6 +590,7 @@ export async function createOutageMap(element, options = {}) {
         }
 
         isFetching = true;
+        emit('map:outages-loading', { first: lastOutagesSignature === null });
 
         const url = new URL(options.endpoint, window.location.origin);
         url.searchParams.set('bbox', boundsToBbox(map.getBounds()));
@@ -517,7 +598,13 @@ export async function createOutageMap(element, options = {}) {
         try {
             const payload = await fetchOutages(url, controller.signal);
 
-            setOutages(readOutages(payload));
+            const changed = setOutages(readOutages(payload));
+            emit('map:outages-updated', {
+                count: circlesById.size,
+                outages: drawnOutages,
+                changed,
+            });
+
             effectiveIntervalMs = baseIntervalMs;
             backoffUntil = 0;
             hideStatus();
@@ -526,6 +613,8 @@ export async function createOutageMap(element, options = {}) {
                 return;
             }
 
+            let retryAfterMs = null;
+
             if (error.status === 429) {
                 const retryAfter = parseRetryAfter(error.retryAfter);
 
@@ -533,9 +622,11 @@ export async function createOutageMap(element, options = {}) {
                     effectiveIntervalMs *= 2;
                 }
 
-                backoffUntil = Date.now() + (retryAfter ?? effectiveIntervalMs);
+                retryAfterMs = retryAfter ?? effectiveIntervalMs;
+                backoffUntil = Date.now() + retryAfterMs;
             }
 
+            emit('map:outages-error', { status: error.status ?? null, retryAfterMs });
             showStatus('No se pudieron cargar los cortes. Reintentando…');
         } finally {
             isFetching = false;
@@ -566,6 +657,7 @@ export async function createOutageMap(element, options = {}) {
         controller.abort();
         clearInterval(polling);
         clearTimeout(debounceTimer);
+        stopPopupTicker();
         statusElement.remove();
         map.remove();
         instances.delete(element);
@@ -577,6 +669,7 @@ export async function createOutageMap(element, options = {}) {
         setRadiusPreview,
         fitToOutages,
         invalidateSize,
+        reload: reloadOutages,
         destroy,
     };
 
@@ -599,3 +692,7 @@ export function destroyMap(element) {
 
     instance.destroy();
 }
+
+// Formateadores puros (sin Leaflet): la lista accesible de la página usa los
+// mismos textos que el popup en vez de duplicarlos.
+export { describeRemaining, formatDate, formatRadius };

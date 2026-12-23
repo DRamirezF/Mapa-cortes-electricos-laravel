@@ -1,4 +1,4 @@
-import { createOutageMap, destroyMap } from './map/outage-map';
+import { createOutageMap, destroyMap, describeRemaining, formatDate, formatRadius } from './map/outage-map';
 
 // El servidor imprime las fechas en UTC (<time datetime="...Z">) y aquí se
 // reemplazan por el texto formateado en la zona horaria del navegador (Intl).
@@ -473,23 +473,194 @@ const registerLivewireHooks = () => {
 document.addEventListener('livewire:init', registerLivewireHooks);
 registerLivewireHooks();
 
-// M08: arranque del mapa. El adaptador (resources/js/map/outage-map.js) es el
-// único que conoce Leaflet; acá solo se instancia por contenedor. La
-// inicialización es idempotente (WeakMap), así que repetirla no duplica mapas.
-function bootMaps() {
-    document.querySelectorAll('[data-map]').forEach((element) => {
-        createOutageMap(element, {
-            mode: element.dataset.map,
-            ...JSON.parse(element.dataset.mapConfig ?? '{}'),
+// M08/M10: arranque del mapa. El adaptador (resources/js/map/outage-map.js) es
+// el único que conoce Leaflet; acá solo se instancia por contenedor y se
+// conecta su contrato de eventos con la UI del panel. La inicialización es
+// idempotente (WeakMap del adaptador), así que repetirla no duplica mapas.
+const boots = new WeakMap();
+const wiredPanels = new WeakSet();
+let remainingTicker = null;
+
+// La instancia vive detrás de la promesa del import dinámico de Leaflet.
+async function withMap(element, callback) {
+    const instance = await boots.get(element);
+
+    if (instance) {
+        callback(instance);
+    }
+}
+
+function appendListDetail(list, label, value, remaining = null) {
+    const term = document.createElement('dt');
+    term.className = 'text-text-muted';
+    term.textContent = label;
+
+    const detail = document.createElement('dd');
+    detail.className = 'font-semibold';
+    detail.textContent = value;
+
+    if (remaining !== null) {
+        detail.dataset.remaining = '';
+        detail.dataset.expiresAt = remaining.expiresAt;
+        detail.dataset.durationType = remaining.durationType;
+    }
+
+    list.append(term, detail);
+}
+
+// La lista es el complemento accesible del popup: mismo detalle, HTML
+// semántico y solo nodos con textContent (sin HTML crudo).
+function renderList(list, outages) {
+    list.replaceChildren();
+
+    outages.forEach((outage) => {
+        const item = document.createElement('li');
+        item.className = 'rounded-[var(--radius)] border border-border bg-bg p-4';
+
+        const details = document.createElement('dl');
+        details.className = 'grid gap-1 text-sm';
+
+        appendListDetail(details, 'Inicio', formatDate(outage.started_at));
+        appendListDetail(details, 'Restante', describeRemaining(outage), {
+            expiresAt: outage.expires_at,
+            durationType: outage.duration_type,
         });
+        appendListDetail(details, 'Radio', formatRadius(outage.radius_m));
+
+        item.append(details);
+
+        if (outage.description) {
+            const description = document.createElement('p');
+            description.className = 'mt-2 text-sm text-text-muted';
+            description.textContent = outage.description;
+            item.append(description);
+        }
+
+        list.append(item);
     });
 }
 
-// Con Livewire (M09) `livewire:navigated` también corre en la carga inicial;
-// hoy, sin Livewire instalado, el arranque es la llamada directa. El WeakMap
-// evita duplicados en todos los casos.
+function wirePanel(panel) {
+    const mapElement = panel.querySelector('[data-map]');
+
+    if (! mapElement) {
+        return;
+    }
+
+    const counter = panel.querySelector('[data-map-counter]');
+    const section = panel.querySelector('[data-map-list-section]');
+    const list = panel.querySelector('[data-map-list]');
+    const fit = panel.querySelector('[data-map-fit]');
+    const retry = panel.querySelector('[data-map-retry]');
+    const tilesNote = panel.querySelector('[data-map-tiles-note]');
+
+    const setCounter = (text) => {
+        // aria-live: solo se escribe si el texto cambia, para no repetir el
+        // anuncio en cada poll con el mismo conteo.
+        if (counter && counter.textContent !== text) {
+            counter.textContent = text;
+        }
+    };
+
+    mapElement.addEventListener('map:outages-loading', (event) => {
+        if (event.detail?.first) {
+            setCounter('Cargando cortes…');
+        }
+    });
+
+    mapElement.addEventListener('map:outages-updated', (event) => {
+        const { count, outages, changed } = event.detail;
+
+        if (count === 0) {
+            setCounter('No hay cortes activos en el área visible.');
+        } else if (count === 1) {
+            setCounter('1 corte activo en el área visible.');
+        } else {
+            setCounter(`${count} cortes activos en el área visible.`);
+        }
+
+        if (fit) {
+            fit.hidden = count === 0;
+        }
+
+        if (section) {
+            section.hidden = count === 0;
+        }
+
+        if (list && changed) {
+            renderList(list, outages);
+        }
+    });
+
+    mapElement.addEventListener('map:outages-error', () => {
+        if (retry) {
+            retry.hidden = false;
+        }
+    });
+
+    mapElement.addEventListener('map:tiles-error', () => {
+        if (tilesNote) {
+            tilesNote.hidden = false;
+        }
+    });
+
+    if (retry) {
+        retry.addEventListener('click', () => {
+            retry.hidden = true;
+            withMap(mapElement, (instance) => instance.reload());
+        });
+    }
+
+    if (fit) {
+        fit.addEventListener('click', () => {
+            withMap(mapElement, (instance) => instance.fitToOutages());
+        });
+    }
+}
+
+// El restante de la lista cambia con el reloj, no con el payload: un solo
+// intervalo para todos los paneles, limpiado al navegar.
+function startRemainingTicker() {
+    if (remainingTicker !== null) {
+        return;
+    }
+
+    remainingTicker = window.setInterval(() => {
+        document.querySelectorAll('[data-remaining]').forEach((element) => {
+            element.textContent = describeRemaining({
+                duration_type: element.dataset.durationType,
+                expires_at: element.dataset.expiresAt,
+            });
+        });
+    }, 30000);
+}
+
+function bootMaps() {
+    document.querySelectorAll('[data-map]').forEach((element) => {
+        boots.set(element, createOutageMap(element, {
+            mode: element.dataset.map,
+            ...JSON.parse(element.dataset.mapConfig ?? '{}'),
+        }));
+    });
+
+    document.querySelectorAll('[data-map-panel]').forEach((panel) => {
+        if (! wiredPanels.has(panel)) {
+            wiredPanels.add(panel);
+            wirePanel(panel);
+        }
+    });
+
+    if (document.querySelector('[data-map-panel]')) {
+        startRemainingTicker();
+    }
+}
+
+// `livewire:navigated` también corre en la carga inicial; el WeakMap y el
+// WeakSet evitan duplicados en todos los casos.
 document.addEventListener('livewire:navigating', () => {
     document.querySelectorAll('[data-map]').forEach(destroyMap);
+    window.clearInterval(remainingTicker);
+    remainingTicker = null;
 });
 
 document.addEventListener('livewire:navigated', bootMaps);
