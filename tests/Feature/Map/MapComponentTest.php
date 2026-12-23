@@ -144,6 +144,41 @@ class MapComponentTest extends TestCase
     }
 
     /**
+     * MAP-11 (REQ-02/REQ-03, D147): el adaptador es el dueño del contrato de
+     * comandos. Los comandos UI → adaptador existen y CADA listener se limpia
+     * con el AbortController del adaptador (no con un cleanup suelto): se
+     * exige el signal dentro del listener de cada comando, no en cualquier
+     * listener del archivo.
+     */
+    public function test_the_adapter_owns_the_map_command_contract(): void
+    {
+        $source = (string) file_get_contents(resource_path('js/map/outage-map.js'));
+
+        // Se corta el archivo en cada `addEventListener(`: el bloque de un
+        // listener termina donde empieza el siguiente, así no puede tomar
+        // prestado el signal de otro.
+        $listeners = preg_split('/element\.addEventListener\(/', $source);
+
+        foreach (['map:set-point', 'map:set-radius'] as $command) {
+            $block = null;
+
+            foreach ($listeners as $listener) {
+                if (str_starts_with($listener, "'{$command}'")) {
+                    $block = $listener;
+                    break;
+                }
+            }
+
+            $this->assertNotNull($block, "The {$command} listener is missing.");
+            $this->assertStringContainsString(
+                '{ signal: controller.signal }',
+                $block,
+                "The {$command} listener does not use the adapter AbortController.",
+            );
+        }
+    }
+
+    /**
      * Extrae y decodifica el atributo data-map-config del HTML renderizado.
      *
      * @return array<string, mixed>
