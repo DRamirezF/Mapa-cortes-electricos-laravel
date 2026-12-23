@@ -193,12 +193,28 @@ final class EditReportTest extends TestCase
 
         // The label shows the stored expiry plus the delta, in whole hours.
         $this->assertSame(6, $component->instance()->previewRemainingHours());
-        $component->assertSee('Quedan 6 h');
+        $component->assertSee('Faltan 6 h');
 
         $component->call('adjust', 6);
 
         $this->assertSame(12, $component->instance()->previewRemainingHours());
-        $component->assertSee('Quedan 12 h');
+        $component->assertSee('Faltan 12 h');
+    }
+
+    public function test_the_accumulated_hours_stand_out_in_the_markup(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->create(['expires_at' => now()->addHours(6)]);
+
+        $component = Livewire::actingAs($user)->test(Edit::class, ['outage' => $outage]);
+
+        // The big number is the accumulated hours, with the preview expiry under it (D151).
+        $component
+            ->assertSeeHtml('data-hours-remaining')
+            ->assertSeeHtml('text-lg font-semibold')
+            ->assertSee('Faltan 6 h');
+
+        $component->call('adjust', 6)->assertSee('Faltan 12 h');
     }
 
     public function test_the_hours_delta_resets_after_saving(): void

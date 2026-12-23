@@ -166,6 +166,20 @@ final class MyReportsTest extends TestCase
         $this->assertNull($outage->closed_at);
     }
 
+    public function test_an_active_row_shows_both_the_edit_and_close_actions(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->active()->create();
+
+        // An active report can be edited and closed from the same row.
+        Livewire::actingAs($user)
+            ->test(Index::class)
+            ->assertSee('Editar')
+            ->assertSee('La electricidad ha vuelto')
+            ->assertSeeHtml('href="'.route('reports.edit', $outage).'"')
+            ->assertSeeHtml('wire:target="close(\''.$outage->id.'\')"');
+    }
+
     public function test_the_edit_link_only_appears_for_active_reports(): void
     {
         $user = User::factory()->create();

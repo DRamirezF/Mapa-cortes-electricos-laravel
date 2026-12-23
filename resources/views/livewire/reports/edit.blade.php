@@ -61,24 +61,27 @@
              the server computes the preview with the same semantics as
              UpdateOutage::resolveExpiry() (D24). --}}
         <div class="flex flex-col gap-3 rounded-[var(--radius)] border border-border p-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Vence</span>
-                <x-time :value="$this->previewExpiresAt()" />
-            </div>
-
             {{-- hours is a signed delta here (D24): the Action applies it to the
-                 stored expiry, while this label shows the accumulated result. --}}
+                 stored expiry, while this block shows the accumulated result.
+                 The big number is the accumulated hours; the expiry under it is
+                 the server-computed preview. --}}
             @if ($this->form->duration_type === 'fixed')
-                <p class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Quedan {{ $this->previewRemainingHours() }} h</p>
+                <div class="flex flex-col gap-1">
+                    <p class="text-lg font-semibold text-text" data-hours-remaining>Faltan {{ $this->previewRemainingHours() }} h</p>
+                    <p class="font-mono text-[11px] uppercase tracking-widest text-text-muted">
+                        Vence <x-time :value="$this->previewExpiresAt()" />
+                    </p>
+                </div>
 
-                {{-- Three groups for the responsive wrap: down, up and reset apart. --}}
+                {{-- Three groups for the responsive wrap: down, up and reset apart.
+                     Each group is nowrap, so the wrap only breaks between groups. --}}
                 <div class="flex flex-wrap items-center gap-2">
-                    <div class="flex items-center gap-2">
+                    <div class="flex shrink-0 items-center gap-2">
                         <x-button wire:click="adjust(-12)" wire:loading.attr="disabled" wire:target="adjust(-12)" :disabled="! $this->canAdd(-12)">−12 h</x-button>
                         <x-button wire:click="adjust(-6)" wire:loading.attr="disabled" wire:target="adjust(-6)" :disabled="! $this->canAdd(-6)">−6 h</x-button>
                         <x-button wire:click="adjust(-1)" wire:loading.attr="disabled" wire:target="adjust(-1)" :disabled="! $this->canAdd(-1)">−1 h</x-button>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex shrink-0 items-center gap-2">
                         <x-button wire:click="adjust(1)" wire:loading.attr="disabled" wire:target="adjust(1)" :disabled="! $this->canAdd(1)">+1 h</x-button>
                         <x-button wire:click="adjust(6)" wire:loading.attr="disabled" wire:target="adjust(6)" :disabled="! $this->canAdd(6)">+6 h</x-button>
                         <x-button wire:click="adjust(12)" wire:loading.attr="disabled" wire:target="adjust(12)" :disabled="! $this->canAdd(12)">+12 h</x-button>
@@ -90,6 +93,11 @@
                     <p id="form.hours-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
                 @enderror
             @else
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Vence</span>
+                    <x-time :value="$this->previewExpiresAt()" />
+                </div>
+
                 {{-- Without the numeric field the error still has to be visible (REQ-04.5). --}}
                 @error('form.hours')
                     <p id="form.hours-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
