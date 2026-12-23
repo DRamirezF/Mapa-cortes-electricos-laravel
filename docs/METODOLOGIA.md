@@ -12,31 +12,42 @@ El proyecto se dividió en módulos (M00 a M11). Cada uno siguió el mismo ciclo
 
 ```mermaid
 flowchart LR
-    A[Investigación] --> B[Contexto]
-    B --> C[Propuesta, spec y design]
-    C --> D[Tasks atómicas]
-    D --> E[Apply por subagente]
-    E --> F[Verify con contexto fresco]
-    F -->|hallazgos| E
-    F -->|aprobado| G[PR por slice]
-    H[Investigación nocturna] -.->|insumo| A
+    subgraph MXX[Módulo MXX]
+        direction LR
+        I[Investigación] --> K[Contexto]
+        N[Investigación nocturna] --> K
+        K --> P[Propuesta, spec y design]
+        P --> T[Tasks atómicas]
+        T --> A[Apply]
+        A --> V[Verify con otro modelo]
+        V -->|hallazgos| A
+        V --> R[Revisión manual]
+        R -->|hallazgo| A
+        R -->|aprobada| L[PR listo]
+    end
 ```
 
-| Fase | Qué produce | Quién decide |
-|---|---|---|
-| Investigación | Hallazgos verificados contra el enunciado y el código | Persona (revisa) |
-| Contexto | Guardarraíles, requisitos con su línea de origen, estado real del repo | Persona |
-| Propuesta, spec y design | Alcance, requisitos verificables, decisiones con alternativas | Persona aprueba cada una |
-| Tasks | Tareas de una sola acción, con dueño único por archivo | Persona aprueba el corte de PRs |
-| Apply | Código y tests por slice, con un subagente por slice | Persona revisa antes del PR |
-| Verify | Veredicto (aprobado, con advertencias o rechazado) | Persona lee el informe |
+La investigación de día y la investigación nocturna corren en paralelo, y ambas alimentan el contexto del módulo.
+
+| Fase | Qué produce |
+|---|---|
+| Investigación (diurna) | Hallazgos verificados contra el enunciado y el código |
+| Investigación nocturna | Informes de la cadena nocturna, como insumo sin revisión previa |
+| Contexto | Guardarraíles, requisitos con su línea de origen y estado real del repo |
+| Propuesta, spec y design | Alcance, requisitos verificables y decisiones con alternativas |
+| Tasks | Tareas de una sola acción, con dueño único por archivo y corte de PRs |
+| Apply | Código y tests por slice, con un subagente por slice |
+| Verify | Veredicto: aprobado, aprobado con advertencias o rechazado |
+| Revisión manual | Lectura y prueba en el navegador. Aprueba o devuelve hallazgos |
+| PR listo | Slice que pasó verify y revisión manual |
 
 **Reglas del ciclo:**
 
 - Cada tarea cita el requisito que cumple y la decisión que la respalda.
 - Cada archivo tiene un solo dueño dentro de un módulo. Dos tareas nunca escriben el mismo archivo.
-- El verify lo ejecuta un contexto nuevo, sin la conversación de la implementación. Así el revisor no hereda los supuestos del autor.
-- Si el verify encuentra un problema, se corrige y se vuelve a verificar. No se avanza con hallazgos abiertos de severidad alta.
+- El verify lo ejecuta un modelo distinto al que hizo la tarea, en un contexto nuevo. Así el revisor no hereda los supuestos del autor.
+- La revisión manual es la última puerta. Si aprueba, el PR queda listo. Si encuentra un hallazgo, vuelve a Apply.
+- Los hallazgos de verify y de revisión manual se corrigen y se verifican de nuevo. No se avanza con hallazgos abiertos de severidad alta.
 
 ## Caso M09: pantallas de reportes
 
@@ -82,7 +93,7 @@ Las noches registraron también sus fallos (una tarea fallida y una parcial). Un
 
 1. **Permiso antes de delegar.** Ningún subagente se lanza, y ninguna operación git de escritura se hace, sin aprobación explícita.
 2. **No decidir en silencio.** Cada decisión se registra con sus alternativas, su motivo y su costo.
-3. **Verify con contexto nuevo.** El revisor no conserva la conversación del autor.
+3. **Verify con modelo y contexto distintos.** El revisor no es el modelo que hizo la tarea y no conserva su conversación.
 4. **Prueba manual antes de entregar.** Un módulo no se cierra sin recorrerlo en el navegador.
 5. **Commits convencionales y atómicos.** Un commit por unidad de trabajo revisable, sin atribución a herramientas.
 6. **Cifras con fecha.** Cualquier número (tests, líneas, tiempos) se toma de una ejecución verificada, con su fecha.
@@ -103,9 +114,19 @@ planificacion/
 
 Las decisiones relevantes están resumidas en el propio repositorio, en `ARCHITECTURE.md` (ADR).
 
-## Límites y deuda
+## Deuda y plan de corrección
 
-- **Tiempos reales:** no se registraron de forma completa en todos los módulos. Donde falta el registro, el documento no inventa cifras.
-- **Pruebas de JavaScript:** el proyecto no tiene un runner de pruebas para el código de la interfaz. El adaptador del mapa se cubre con pruebas de la vista y con una lista de verificación manual (D85).
-- **Verificación de cifras:** las cifras de tests del documento deben coincidir con la última ejecución de la suite antes de la entrega.
-- **Dependencia del criterio humano:** la IA produjo borradores que requirieron corrección en varios módulos. El método reduce ese riesgo, no lo elimina.
+Estos puntos están abiertos. Cada uno tiene una acción concreta:
+
+| Deuda | Acción de corrección | Estado |
+|---|---|---|
+| Tiempos reales incompletos en M10 y M11 | Reconstruir lo posible con commits y registros, marcar lo aproximado y no inventar cifras. Para módulos futuros, registrar tiempo por fase desde el inicio | Abierta |
+| Sin runner de pruebas de JavaScript (D85) | Decidir la herramienta y agregar un slice propio que cubra el adaptador del mapa. Hasta entonces, las pruebas de la vista y la lista manual cubren ese código | Abierta |
+| Cifra de tests inconsistente (327 contra 329 en los documentos) | Correr la suite completa, unificar la cifra en el README y en la metodología, y citar la fecha de la ejecución | Abierta |
+| Dependencia del criterio humano | Mantener la revisión manual como última puerta y registrar cada hallazgo que devuelve a Apply | Vigente |
+
+## Límites
+
+- **Los documentos de planificación no se publican.** Contienen borradores y notas internas. Las decisiones relevantes viven en el repositorio.
+- **Los informes nocturnos son insumos.** Pueden contener errores que la revisión humana corrige.
+- **La IA se equivoca.** El método reduce el riesgo, no lo elimina.
