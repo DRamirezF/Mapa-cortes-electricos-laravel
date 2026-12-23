@@ -38,8 +38,8 @@ final class OutageMapCache
     private const INDEX_SCALE = 100;
 
     /**
-     * @param  Closure(MapBbox): array{json: string, truncated: bool}  $resolve
-     * @return array{json: string, truncated: bool}
+     * @param  Closure(MapBbox): array{items: list<array<string, mixed>>, truncated: bool}  $resolve
+     * @return array{items: list<array<string, mixed>>, truncated: bool}
      */
     public static function remember(MapBbox $visible, Closure $resolve): array
     {
