@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\DurationType;
 use App\Enums\OutageStatus;
+use App\Support\MapBbox;
 use App\Support\OutageRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,8 @@ use LogicException;
  * @property CarbonImmutable|null $closed_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
+ * @property-read float $lat
+ * @property-read float $lng
  */
 class Outage extends Model
 {
@@ -126,6 +129,35 @@ class Outage extends Model
             DB::raw('ST_Y(outages.location::geometry) as lat'),
             DB::raw('ST_X(outages.location::geometry) as lng'),
         ]);
+    }
+
+    /**
+     * Circles whose circle intersects the bbox (L147, D114).
+     *
+     * Same double filter as scopeCovering: the constant maximum radius lets
+     * the GiST index prefilter by bounding box; the per-row radius is the
+     * exact check. With only the per-row predicate the planner cannot use the
+     * index at all.
+     *
+     * ST_MakeEnvelope takes (xmin, ymin, xmax, ymax), i.e.
+     * (minLng, minLat, maxLng, maxLat). Bindings only: the bbox never enters
+     * the SQL as text, so no value from the request is interpolated (S10).
+     *
+     * Geometry only: the endpoint composes ->active(), so the D04 filter
+     * stays visible at the call site (scopeCovering, on the other hand,
+     * already applies it inside).
+     */
+    public function scopeWithinBbox(Builder $query, MapBbox $bbox): void
+    {
+        // Code constant, never user data: the numbers travel as bindings.
+        $envelope = 'ST_MakeEnvelope(?, ?, ?, ?, 4326)::geography';
+        $coords = [$bbox->minLng, $bbox->minLat, $bbox->maxLng, $bbox->maxLat];
+
+        $query->whereRaw(
+            "ST_DWithin(location, {$envelope}, ?)
+                AND ST_DWithin(location, {$envelope}, radius_m)",
+            [...$coords, OutageRules::MAX_RADIUS_M, ...$coords],
+        );
     }
 
     public function isActive(): bool
