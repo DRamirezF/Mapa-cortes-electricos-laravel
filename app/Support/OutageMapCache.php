@@ -19,7 +19,9 @@ use Illuminate\Support\Str;
  * plus the truncation flag) and never Eloquent models: config/cache.php sets
  * `serializable_classes` to false (Laravel 13), so a cached model would come
  * back as __PHP_Incomplete_Class from Redis, while the `array` store used by
- * the tests would not notice it. The exact payload shape is pending M05.
+ * the tests would not notice it. The exact payload shape is owned by the
+ * controller, which also re-filters items by expires_at before serving them:
+ * a cached stale item must never be shown as active.
  */
 final class OutageMapCache
 {
