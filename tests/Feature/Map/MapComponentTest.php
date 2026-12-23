@@ -94,6 +94,8 @@ class MapComponentTest extends TestCase
         $this->assertArrayNotHasKey('email', $config);
         $this->assertArrayNotHasKey('name', $config);
         $this->assertStringNotContainsString('user_id', $html);
+        // El picker conserva el texto accesible interactivo.
+        $this->assertStringContainsString('Usa el teclado o el mouse', $html);
     }
 
     /** MAP-06b (D149): el modo preview expone el punto y el radio iniciales. */
@@ -110,6 +112,9 @@ class MapComponentTest extends TestCase
         // El preview no consulta el endpoint ni arrastra datos del corte.
         $this->assertArrayNotHasKey('endpoint', $config);
         $this->assertArrayNotHasKey('id', $config);
+        // El texto accesible describe un mapa de solo lectura (D177).
+        $this->assertStringContainsString('Mapa de solo lectura', $html);
+        $this->assertStringNotContainsString('Usa el teclado o el mouse', $html);
     }
 
     /** MAP-06d: el preview no registra el clic de elección del picker. */
@@ -117,11 +122,36 @@ class MapComponentTest extends TestCase
     {
         $source = (string) file_get_contents(resource_path('js/map/outage-map.js'));
 
-        // El único handler de clic del adaptador vive dentro del guard del
-        // picker: en preview no se registra ninguno.
+        // Contrato: el ÚNICO handler de clic del adaptador vive dentro del guard
+        // `options.mode === 'picker'`; en preview no se registra ninguno. La
+        // regex tolera reformateo (espacios), no un cambio de contrato.
         $this->assertSame(1, substr_count($source, "map.on('click'"));
         $this->assertMatchesRegularExpression(
-            "/if \\(options\\.mode === 'picker'\\) \\{\\s*map\\.on\\('click'/",
+            "/if\s*\(\s*options\.mode\s*===\s*'picker'\s*\)\s*\{\s*map\.on\('click'/",
+            $source,
+        );
+    }
+
+    /**
+     * MAP-12 (D177): en preview el pin es decorativo. Sin navegador (D85) se
+     * fija el contrato de fuente: el arrastre se deriva del modo y `dragend`
+     * (el único emisor de `map:point-selected` desde el pin) solo se engancha
+     * cuando el pin es arrastrable.
+     */
+    public function test_the_preview_mode_pin_is_not_draggable(): void
+    {
+        $source = (string) file_get_contents(resource_path('js/map/outage-map.js'));
+
+        $this->assertMatchesRegularExpression(
+            "/const\s+draggable\s*=\s*options\.mode\s*===\s*'picker'\s*;/",
+            $source,
+        );
+        $this->assertMatchesRegularExpression(
+            '/L\.marker\(\s*selectedPoint\s*,\s*\{\s*draggable\s*,/',
+            $source,
+        );
+        $this->assertMatchesRegularExpression(
+            "/if\s*\(draggable\)\s*\{\s*pin\.on\('dragend'/",
             $source,
         );
     }
@@ -204,22 +234,17 @@ class MapComponentTest extends TestCase
     {
         $source = (string) file_get_contents(resource_path('js/map/outage-map.js'));
 
-        // Se corta el archivo en cada `addEventListener(`: el bloque de un
-        // listener termina donde empieza el siguiente, así no puede tomar
-        // prestado el signal de otro.
-        $listeners = preg_split('/element\.addEventListener\(/', $source);
-
         foreach (['map:set-point', 'map:set-radius'] as $command) {
-            $block = null;
+            $start = strpos($source, "element.addEventListener('{$command}'");
 
-            foreach ($listeners as $listener) {
-                if (str_starts_with($listener, "'{$command}'")) {
-                    $block = $listener;
-                    break;
-                }
-            }
+            $this->assertNotFalse($start, "The {$command} listener is missing.");
 
-            $this->assertNotNull($block, "The {$command} listener is missing.");
+            // El bloque del listener termina donde empieza el siguiente: así no
+            // puede tomar prestado el signal de otro listener. Se busca por
+            // posición, sin depender del formato exacto del archivo.
+            $next = strpos($source, 'element.addEventListener(', $start + 1);
+            $block = substr($source, $start, ($next === false ? strlen($source) : $next) - $start);
+
             $this->assertStringContainsString(
                 '{ signal: controller.signal }',
                 $block,

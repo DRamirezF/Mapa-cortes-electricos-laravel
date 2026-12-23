@@ -25,7 +25,7 @@
             :lat="$this->outage->lat"
             :lng="$this->outage->lng"
             :radiusKm="$this->form->radius_km"
-            class="h-80 lg:h-full min-h-80" />
+            class="h-80 lg:h-full" />
 
         <form wire:submit="update" class="flex flex-col gap-5">
         {{-- Radius: deferred model (T20, never .live) and an Alpine-only preview

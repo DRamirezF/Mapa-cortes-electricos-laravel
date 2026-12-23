@@ -165,8 +165,9 @@ final class Edit extends Component
         // expiry and the next ± applies to the saved value, not the old one.
         $this->form->hours = 0;
 
-        // Invalidates the #[Computed] so the page shows the saved values.
-        unset($this->outage);
+        // Invalidates the #[Computed] so the page shows the saved values: the
+        // report and both previews derived from it (expiry and remaining hours).
+        unset($this->outage, $this->previewExpiresAt, $this->previewRemainingHours);
         session()->flash('status', 'Reporte actualizado.');
     }
 
