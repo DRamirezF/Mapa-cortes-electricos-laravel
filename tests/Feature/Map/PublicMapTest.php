@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Map;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class PublicMapTest extends TestCase
 {
+    use ReadsMapConfig;
+
     /** PM-01: /mapa es una ruta pública GET con nombre y renderiza su vista. */
     public function test_the_map_page_is_a_named_public_get_route(): void
     {
@@ -101,6 +104,81 @@ class PublicMapTest extends TestCase
         $this->assertMatchesRegularExpression(
             '/<a href="'.preg_quote(url('/mapa'), '/').'"[^>]*>\s*Ver el mapa completo/',
             $html,
+        );
+    }
+
+    /** PM-04: el intervalo de polling sale de configuración en ambas páginas (L200). */
+    public function test_the_polling_interval_comes_from_configuration_on_both_pages(): void
+    {
+        config(['map.poll_interval' => 97]);
+
+        foreach (['/', '/mapa'] as $uri) {
+            $config = $this->mapConfig($this->get($uri)->assertOk()->getContent());
+
+            $this->assertSame(97, $config['interval'], $uri);
+        }
+    }
+
+    /** PM-05: las páginas públicas no filtran datos del usuario ni estado de Livewire. */
+    public function test_the_public_pages_do_not_leak_user_data(): void
+    {
+        $user = User::factory()->make([
+            'name' => 'Ana Pérez',
+            'email' => 'ana.perez@example.com',
+        ]);
+
+        foreach (['/', '/mapa'] as $uri) {
+            $this->actingAs($user)
+                ->get($uri)
+                ->assertOk()
+                ->assertDontSee('Ana Pérez')
+                ->assertDontSee('ana.perez@example.com')
+                ->assertDontSee('user_id')
+                ->assertDontSee('wire:snapshot', false);
+        }
+    }
+
+    /** PM-06: las vistas y scripts de M10 no emiten HTML crudo (S02). */
+    public function test_the_map_views_and_scripts_do_not_emit_raw_html(): void
+    {
+        $views = [
+            'welcome.blade.php',
+            'outages/map.blade.php',
+            'components/map.blade.php',
+            'components/map-panel.blade.php',
+        ];
+
+        foreach ($views as $view) {
+            $source = (string) file_get_contents(resource_path('views/'.$view));
+
+            $this->assertStringNotContainsString('{!!', $source, $view);
+            $this->assertStringNotContainsString('x-html', $source, $view);
+        }
+
+        $scripts = array_merge(
+            glob(resource_path('js/*.js')) ?: [],
+            glob(resource_path('js/*/*.js')) ?: [],
+        );
+
+        foreach ($scripts as $script) {
+            $source = (string) file_get_contents($script);
+
+            foreach (['innerHTML', 'insertAdjacentHTML', 'x-html'] as $needle) {
+                $this->assertStringNotContainsString($needle, $source, basename($script));
+            }
+        }
+    }
+
+    /** PM-07: el endpoint del mapa se inyecta según exista la ruta de la API (D87). */
+    public function test_the_map_endpoint_is_injected_only_when_the_api_route_exists(): void
+    {
+        $expected = Route::has('api.v1.outages.index')
+            ? route('api.v1.outages.index')
+            : null;
+
+        $this->assertSame(
+            $expected,
+            $this->mapConfig($this->get('/mapa')->assertOk()->getContent())['endpoint'],
         );
     }
 }

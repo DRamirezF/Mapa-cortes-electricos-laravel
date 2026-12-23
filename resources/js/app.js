@@ -509,7 +509,7 @@ function appendListDetail(list, label, value, remaining = null) {
 }
 
 // La lista es el complemento accesible del popup: mismo detalle, HTML
-// semántico y solo nodos con textContent (nunca innerHTML).
+// semántico y solo nodos con textContent (sin HTML crudo).
 function renderList(list, outages) {
     list.replaceChildren();
 
