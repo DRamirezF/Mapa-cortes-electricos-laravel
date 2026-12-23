@@ -12,9 +12,53 @@
         <p id="limit-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-3 py-2 text-sm text-text">{{ $message }}</p>
     @enderror
 
-    {{-- The picker bridge (app.js) listens on this root for the bubbling
-         map:point-selected event and re-sends the radius as a silent command. --}}
-    <form wire:submit="save" class="flex flex-col gap-5" x-data="outagePicker">
+    {{-- The picker bridge listens on this root for the bubbling
+         map:point-selected event and re-sends the radius as a silent command.
+         Inline object on purpose: `Alpine.data()` registered from the
+         deferred Vite module arrives after Alpine initializes the tree. --}}
+    <form
+        wire:submit="save"
+        class="flex flex-col gap-5"
+        x-data="{
+            pointListener: null,
+            init() {
+                this.pointListener = (event) => this.selectPoint(event.detail ?? {});
+                this.$el.addEventListener('map:point-selected', this.pointListener);
+            },
+            destroy() {
+                this.$el.removeEventListener('map:point-selected', this.pointListener);
+            },
+            map() {
+                return this.$refs.map ?? this.$el.querySelector('[data-map]');
+            },
+            slider() {
+                return this.$refs.radius ?? this.$el.querySelector('[data-radius-slider]');
+            },
+            radiusKm() {
+                const slider = this.slider();
+                const km = slider ? Number(slider.value) : NaN;
+                return Number.isFinite(km) ? km : null;
+            },
+            dispatchRadius(km) {
+                const map = this.map();
+                if (! map || ! Number.isFinite(km)) return;
+                map.dispatchEvent(new CustomEvent('map:set-radius', { detail: { km } }));
+            },
+            selectPoint({ lat, lng }) {
+                if (! Number.isFinite(lat) || ! Number.isFinite(lng)) return;
+                this.$wire.setPoint(lat, lng);
+                const km = this.radiusKm();
+                if (km !== null) this.dispatchRadius(km);
+            },
+            previewRadius(value) {
+                const km = Number(value);
+                if (! Number.isFinite(km)) return;
+                const output = this.$el.querySelector('[data-radius-value]');
+                if (output) output.textContent = km.toLocaleString('es', { maximumFractionDigits: 1 }) + ' km';
+                this.dispatchRadius(km);
+            }
+        }"
+    >
         <x-map mode="picker" x-ref="map" class="h-80" />
 
         @error('form.lat')
