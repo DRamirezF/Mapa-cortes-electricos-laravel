@@ -4,7 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
+use App\Actions\Outages\CloseOutage;
+use App\Actions\Outages\CreateOutage;
+use App\Actions\Outages\ExpireOutage;
+use App\Actions\Outages\UpdateOutage;
+use App\Data\OutageData;
+use App\Data\OutageUpdateData;
+use App\Enums\DurationType;
 use App\Models\Outage;
+use App\Models\User;
 use App\Support\MapBbox;
 use App\Support\OutageMapCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -131,6 +139,59 @@ final class OutageMapCacheTest extends TestCase
         // Simulates Redis with serializable_classes=false (config/cache.php):
         // if the cache stored models, this would return __PHP_Incomplete_Class.
         $this->assertSame($cached, unserialize(serialize($cached), ['allowed_classes' => false]));
+    }
+
+    public function test_creating_updating_and_closing_invalidate_the_cache(): void
+    {
+        $this->freezeSecond();
+        $user = User::factory()->create();
+
+        // Prime the cache with an empty result: the next reads must not hit it.
+        $this->assertSame([], $this->getJson(self::URL)->assertOk()->json('data'));
+
+        $outage = app(CreateOutage::class)->handle($user, new OutageData(
+            lat: -34.60,
+            lng: -58.38,
+            radiusKm: 1.0,
+            durationType: DurationType::Fixed,
+            hours: 6,
+            description: 'Corte nuevo',
+        ));
+
+        $this->assertCount(1, $this->getJson(self::URL)->assertOk()->json('data'));
+
+        app(UpdateOutage::class)->handle($user, $outage, new OutageUpdateData(
+            durationType: DurationType::Fixed,
+            hours: 1,
+            radiusKm: 2.0,
+            description: 'actualizado',
+        ));
+
+        $item = $this->getJson(self::URL)->assertOk()->json('data.0');
+        $this->assertSame('actualizado', $item['description']);
+        $this->assertSame(2000, $item['radius_m']);
+
+        app(CloseOutage::class)->handle($user, $outage);
+
+        $this->assertSame([], $this->getJson(self::URL)->assertOk()->json('data'));
+    }
+
+    public function test_expiring_rows_bumps_the_version_only_when_something_changed(): void
+    {
+        $this->freezeSecond();
+        Outage::factory()->covering(-34.60, -58.38, 1000)->expired()->create();
+
+        $bbox = MapBbox::fromString(self::BBOX);
+        $before = OutageMapCache::key($bbox);
+
+        // One due row: the bulk UPDATE affects it and the version must change.
+        $this->assertSame(1, app(ExpireOutage::class)->handle());
+        $afterFirst = OutageMapCache::key($bbox);
+        $this->assertNotSame($before, $afterFirst);
+
+        // Nothing left to expire: no flush, so the version stays put.
+        $this->assertSame(0, app(ExpireOutage::class)->handle());
+        $this->assertSame($afterFirst, OutageMapCache::key($bbox));
     }
 
     /**
