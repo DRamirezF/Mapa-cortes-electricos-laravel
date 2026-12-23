@@ -4,5 +4,5 @@
         Los cortes eléctricos activos del área visible. Mové el mapa para cargar otra zona.
     </p>
 
-    <x-map class="mt-6 h-[60dvh] md:h-[70dvh]" />
+    <x-map-panel class="mt-6" title="mapa de cortes" height="h-[60dvh] md:h-[70dvh]" />
 </x-layouts.app>
