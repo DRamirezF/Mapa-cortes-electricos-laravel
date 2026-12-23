@@ -25,21 +25,15 @@ final class OutageMapCache
 {
     private const VERSION_KEY = 'outages:map:version';
 
-    private const STEP = 0.01; // ~1.1 km at the latitude of Buenos Aires
-
     /**
-     * value / STEP is not exact in binary floating point (-34.55 / 0.01 is
-     * -3454.9999999999995). A quotient this close to an integer is on the grid
-     * line: snapping keeps the cell boundaries exact on both sides.
+     * Grid resolution: hundredths of a degree (~1.1 km at the latitude of
+     * Buenos Aires). Edges are computed as index / INDEX_SCALE, not
+     * index * 0.01: 0.01 is not exact in binary (-5830 * 0.01 is
+     * -58.300000000000004, below the -58.30 a client sends), while division
+     * by 100 is correctly rounded and gives exactly the float of the decimal
+     * grid line.
      */
-    private const SNAP = 1e-6;
-
-    /**
-     * Ulp guard for index * STEP: the product may land a hair inside the value
-     * (-5830 * 0.01 is -58.300000000000004 for a value of -58.30). It is far
-     * smaller than STEP, so index() still resolves the same cell.
-     */
-    private const EDGE_GUARD = self::STEP * 1e-9;
+    private const INDEX_SCALE = 100;
 
     /**
      * @param  Closure(MapBbox): array{json: string, truncated: bool}  $resolve
@@ -103,39 +97,39 @@ final class OutageMapCache
      */
     private static function index(float $value): int
     {
-        return (int) round($value / self::STEP);
+        return (int) round($value * self::INDEX_SCALE);
     }
 
-    /** Smallest grid edge that is <= the value. */
+    /**
+     * Smallest grid edge that is <= the value.
+     *
+     * The starting index is the NEAREST one, not floor(): $value * INDEX_SCALE
+     * is not exact in binary, so for a value exactly on a grid line the scaled
+     * value can land one ulp BELOW the integer and floor() would round the
+     * minimum UP, shrinking the cell (an outage on the edge could disappear,
+     * REQ-24). From the nearest index one step against the real edge value is
+     * exact: the edge compared is the same expression that is returned.
+     */
     private static function lowerEdge(float $value): float
     {
-        $edge = self::lowerIndex($value) * self::STEP;
+        $index = (int) round($value * self::INDEX_SCALE);
 
-        return $edge > $value ? $edge - self::EDGE_GUARD : $edge;
+        if ($index / self::INDEX_SCALE > $value) {
+            $index--;
+        }
+
+        return $index / self::INDEX_SCALE;
     }
 
-    /** Largest grid edge that is >= the value. */
+    /** Largest grid edge that is >= the value (same nearest-index correction as lowerEdge). */
     private static function upperEdge(float $value): float
     {
-        $edge = self::upperIndex($value) * self::STEP;
+        $index = (int) round($value * self::INDEX_SCALE);
 
-        return $edge < $value ? $edge + self::EDGE_GUARD : $edge;
-    }
+        if ($index / self::INDEX_SCALE < $value) {
+            $index++;
+        }
 
-    private static function lowerIndex(float $value): int
-    {
-        return (int) floor(self::snap($value / self::STEP));
-    }
-
-    private static function upperIndex(float $value): int
-    {
-        return (int) ceil(self::snap($value / self::STEP));
-    }
-
-    private static function snap(float $quotient): float
-    {
-        $nearest = round($quotient);
-
-        return abs($quotient - $nearest) < self::SNAP ? $nearest : $quotient;
+        return $index / self::INDEX_SCALE;
     }
 }

@@ -35,6 +35,8 @@ final class OutageMapCacheTest extends TestCase
         '-0.005,-0.005,0.005,0.005',
         '-73.9999,-54.0001,-73.0001,-54.9999',
         '0,0,0.001,0.001',
+        // Edges a ~1e-9 de la grilla: el error del cociente no puede achicar la celda.
+        '-58.300000001,-34.55000001,-58.29999999,-34.5499999',
     ];
 
     public function test_the_rounded_bbox_always_contains_the_visible_one(): void
@@ -48,6 +50,21 @@ final class OutageMapCacheTest extends TestCase
             $this->assertGreaterThanOrEqual($visible->maxLng, $cell->maxLng, "maxLng of {$value}");
             $this->assertGreaterThanOrEqual($visible->maxLat, $cell->maxLat, "maxLat of {$value}");
         }
+    }
+
+    public function test_the_key_is_the_expected_literal(): void
+    {
+        $cell = OutageMapCache::rounded(MapBbox::fromString('-58.384,-34.606,-58.382,-34.604'));
+
+        $this->assertEqualsWithDelta(-58.39, $cell->minLng, 1e-9);
+        $this->assertEqualsWithDelta(-34.61, $cell->minLat, 1e-9);
+        $this->assertEqualsWithDelta(-58.38, $cell->maxLng, 1e-9);
+        $this->assertEqualsWithDelta(-34.60, $cell->maxLat, 1e-9);
+
+        $this->assertSame(
+            'outages:map:0:-5839,-3461,-5838,-3460',
+            OutageMapCache::key(MapBbox::fromString('-58.384,-34.606,-58.382,-34.604')),
+        );
     }
 
     public function test_a_bbox_inside_the_same_cell_shares_the_key(): void
