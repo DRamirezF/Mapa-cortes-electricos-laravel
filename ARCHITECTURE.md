@@ -311,8 +311,8 @@ WHERE status = 'active'
 
 Escenario: 100.000 usuarios activos durante un apagón en toda la ciudad.
 
-- **Polling del mapa:** es la carga dominante. Se mitiga con caché Redis por bbox redondeado y TTL corto, cabeceras HTTP de caché, pausa con la pestaña oculta y un intervalo configurable. Con WebSockets (Reverb, extra B1) se dejaría de hacer polling.
-- **Endpoint JSON:** stateless, se escala horizontalmente detrás de Nginx; se puede servir desde réplicas de lectura de Postgres.
+- **Polling del mapa:** es la carga dominante. Se mitiga con caché Redis por bbox redondeado y TTL corto, cabeceras HTTP de caché, pausa con la pestaña oculta y un intervalo configurable. El endpoint además acota con un tope de resultados (`MAP_MAX_RESULTS`) y un throttle por IP (`MAP_THROTTLE_PER_MINUTE`), así que un bbox válido no puede inflar la carga. Con WebSockets (Reverb, extra B1) se dejaría de hacer polling.
+- **Endpoint JSON:** stateless, se escala horizontalmente detrás de Nginx; se puede servir desde réplicas de lectura de Postgres. Devuelve solo el área visible, con proyección explícita y sin datos personales.
 - **PHP-FPM:** escalar réplicas horizontalmente; las sesiones en Redis permiten balancear sin afinidad de sesión.
 - **Base de datos:** réplicas de lectura para las consultas del mapa; el índice GiST y el bbox acotan las filas; partición futura por fecha si la tabla histórica crece.
 - **Workers y scheduler:** colas en Redis; varios workers para la expiración. Horizon como mejora documentada, no necesaria para la prueba.
@@ -328,5 +328,5 @@ Escenario: 100.000 usuarios activos durante un apagón en toda la ciudad.
 - [x] ADR 01–10
 - [x] Seguridad y escalabilidad
 - [x] Contraste con la sección 7.2 del enunciado (M00)
-- [ ] Tabla de rutas final y colección OpenAPI (M06/M11)
+- [x] Tabla de rutas final y colección OpenAPI (M06/M11) — la API pública quedó documentada en `docs/openapi.yaml`; M11 la revisa al cierre
 - [ ] Suposiciones y limitaciones (README, M11)
