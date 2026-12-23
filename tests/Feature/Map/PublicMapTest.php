@@ -20,7 +20,10 @@ class PublicMapTest extends TestCase
         $this->assertNotNull($route);
         $this->assertSame(['GET', 'HEAD'], $route->methods());
         $this->assertSame('mapa', $route->uri());
-        $this->assertNotContains('auth', $route->gatherMiddleware());
+        $this->assertEmpty(array_filter(
+            $route->gatherMiddleware(),
+            static fn (string $middleware): bool => str_starts_with($middleware, 'auth'),
+        ));
 
         $this->get('/mapa')->assertOk()->assertViewIs('outages.map');
     }
@@ -53,9 +56,9 @@ class PublicMapTest extends TestCase
     }
 
     /** PM-09: el mapa declara su altura por clase, nunca por style inline. */
-    public function test_the_map_declares_its_height_with_classes(): void
+    public function test_the_maps_declare_their_height_with_classes(): void
     {
-        $pages = ['/' => 'h-80', '/mapa' => 'h-[60dvh]'];
+        $pages = ['/' => 'h-80 md:h-96', '/mapa' => 'h-[60dvh]'];
 
         foreach ($pages as $uri => $class) {
             $response = $this->get($uri)->assertOk();
@@ -79,6 +82,7 @@ class PublicMapTest extends TestCase
 
         $this->assertMatchesRegularExpression('/data-map-counter[^>]*role="status"/', $html);
         $this->assertMatchesRegularExpression('/data-map-counter[^>]*aria-live="polite"/', $html);
+        $this->assertMatchesRegularExpression('/data-map-counter[^>]*aria-atomic="true"/', $html);
         $this->assertStringContainsString('data-map-list-section hidden', $html);
     }
 
@@ -90,10 +94,12 @@ class PublicMapTest extends TestCase
             ->assertViewIs('welcome')
             ->assertSee('Cómo funciona')
             ->assertSeeInOrder(['01', '02', '03'])
+            ->assertSee('Mira los cortes activos')
             ->assertSee('data-map="public"', false)
             ->assertSee('aria-label="Mapa de cortes eléctricos"', false)
             ->assertSee('<noscript>', false)
-            ->assertSee('necesitan JavaScript');
+            ->assertSee('necesitan JavaScript')
+            ->assertDontSee('flex flex-col justify-center');
     }
 
     /** PM-11: la portada enlaza a la página completa del mapa. */
@@ -161,7 +167,11 @@ class PublicMapTest extends TestCase
         );
 
         foreach ($scripts as $script) {
+            // La guarda es sobre CÓDIGO, no sobre prosa: un comentario que
+            // advierte «nunca innerHTML» no debe hacer fallar el test (F22).
             $source = (string) file_get_contents($script);
+            $source = (string) preg_replace('~/\*.*?\*/~s', '', $source);
+            $source = (string) preg_replace('~^\s*//.*$~m', '', $source);
 
             foreach (['innerHTML', 'insertAdjacentHTML', 'x-html'] as $needle) {
                 $this->assertStringNotContainsString($needle, $source, basename($script));
