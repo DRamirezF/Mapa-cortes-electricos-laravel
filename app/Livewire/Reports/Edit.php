@@ -56,11 +56,14 @@ final class Edit extends Component
     /**
      * findOrFail without an owner filter is deliberate: a foreign report is
      * a 403 from the Policy inside UpdateOutage, never a 404 (D154).
+     *
+     * withCoordinates() is mandatory because the preview map reads lat/lng:
+     * without it the accessors throw a LogicException (D105).
      */
     #[Computed]
     public function outage(): Outage
     {
-        return Outage::query()->findOrFail($this->outageId);
+        return Outage::query()->withCoordinates()->findOrFail($this->outageId);
     }
 
     /**
@@ -85,6 +88,22 @@ final class Edit extends Component
         }
 
         return $this->outage->expires_at->addHours($hours);
+    }
+
+    /**
+     * Whole hours left from now to the preview, clamped between one and the
+     * 72-hour ceiling: the counter shows accumulated hours while the delta
+     * underneath stays signed (D24, D151). The ceiling is counted from
+     * created_at, never from now.
+     */
+    #[Computed]
+    public function previewRemainingHours(): int
+    {
+        $ceiling = $this->outage->created_at->addHours(OutageRules::MAX_HOURS);
+        $expiresAt = $this->previewExpiresAt()->min($ceiling);
+        $seconds = $expiresAt->getTimestamp() - now()->toImmutable()->getTimestamp();
+
+        return max(1, (int) ceil($seconds / 3600));
     }
 
     /**
@@ -142,6 +161,10 @@ final class Edit extends Component
             throw $exception;
         }
 
+        // The saved delta is spent: the counter starts again from the stored
+        // expiry and the next ± applies to the saved value, not the old one.
+        $this->form->hours = 0;
+
         // Invalidates the #[Computed] so the page shows the saved values.
         unset($this->outage);
         session()->flash('status', 'Reporte actualizado.');
@@ -171,7 +194,6 @@ final class Edit extends Component
         return view('livewire.reports.edit', [
             'minRadius' => OutageRules::MIN_RADIUS_KM,
             'maxRadius' => OutageRules::MAX_RADIUS_KM,
-            'maxHours' => OutageRules::MAX_HOURS,
             'maxDescription' => OutageRules::MAX_DESCRIPTION,
         ]);
     }

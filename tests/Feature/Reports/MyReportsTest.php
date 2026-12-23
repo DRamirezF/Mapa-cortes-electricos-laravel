@@ -166,6 +166,39 @@ final class MyReportsTest extends TestCase
         $this->assertNull($outage->closed_at);
     }
 
+    public function test_an_active_row_shows_both_the_edit_and_close_actions(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->active()->create();
+
+        // An active report can be edited and closed from the same row.
+        Livewire::actingAs($user)
+            ->test(Index::class)
+            ->assertSee('Editar')
+            ->assertSee('La electricidad ha vuelto')
+            ->assertSeeHtml('href="'.route('reports.edit', $outage).'"')
+            // Edit is a text link, not a button.
+            ->assertSeeHtml('class="text-sm text-text-muted hover:text-text underline-offset-4 hover:underline">Editar</a>')
+            // Close keeps its per-row loading target and the secondary style.
+            ->assertSeeHtml('wire:target="close(\''.$outage->id.'\')"')
+            ->assertSeeHtml('border border-border bg-bg font-medium text-text hover:bg-accent-soft');
+    }
+
+    public function test_the_edit_link_only_appears_for_active_reports(): void
+    {
+        $user = User::factory()->create();
+
+        $active = Outage::factory()->for($user)->active()->create();
+        $expired = Outage::factory()->for($user)->expired()->create();
+        $closed = Outage::factory()->for($user)->closed()->create();
+
+        Livewire::actingAs($user)
+            ->test(Index::class)
+            ->assertSeeHtml('href="'.route('reports.edit', $active).'"')
+            ->assertDontSeeHtml('href="'.route('reports.edit', $expired).'"')
+            ->assertDontSeeHtml('href="'.route('reports.edit', $closed).'"');
+    }
+
     public function test_a_user_cannot_close_another_users_report(): void
     {
         $owner = User::factory()->create();

@@ -1,8 +1,8 @@
-@props(['mode' => 'public', 'endpoint' => null])
+@props(['mode' => 'public', 'endpoint' => null, 'lat' => null, 'lng' => null, 'radiusKm' => null])
 
 @php
     $mode = match ($mode) {
-        'public', 'picker' => $mode,
+        'public', 'picker', 'preview' => $mode,
         default => throw new \InvalidArgumentException("Modo de mapa inválido: {$mode}"),
     };
 
@@ -21,6 +21,20 @@
 
     if ($mode === 'public') {
         $mapConfig['endpoint'] = $endpoint;
+    }
+
+    // Estado inicial del modo preview (D149): viaja en la config, no por evento,
+    // así existe antes de que Leaflet termine de cargar.
+    if ($mode === 'preview') {
+        if (! is_numeric($lat) || ! is_numeric($lng) || ! is_numeric($radiusKm)) {
+            throw new \InvalidArgumentException('El modo preview requiere lat, lng y radiusKm numéricos.');
+        }
+
+        $mapConfig['initial'] = [
+            'lat' => (float) $lat,
+            'lng' => (float) $lng,
+            'radiusKm' => (float) $radiusKm,
+        ];
     }
 @endphp
 

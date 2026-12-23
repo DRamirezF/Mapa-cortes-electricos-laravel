@@ -33,6 +33,37 @@ final class EditReportTest extends TestCase
             ->assertOk();
     }
 
+    public function test_the_edit_page_shows_a_read_only_preview_map(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->create(['radius_m' => 2500]);
+
+        $component = Livewire::actingAs($user)->test(Edit::class, ['outage' => $outage]);
+
+        $component->assertOk()->assertSeeHtml('data-map="preview"');
+
+        $html = $component->html();
+        $config = $this->mapConfig($html);
+
+        $this->assertArrayHasKey('initial', $config);
+        $this->assertSame(2.5, $config['initial']['radiusKm']);
+        $this->assertIsNumeric($config['initial']['lat']);
+        $this->assertIsNumeric($config['initial']['lng']);
+
+        // The container stays out of the morph: one map after re-render (T21).
+        $this->assertStringContainsString('wire:ignore', $html);
+
+        // Desktop layout: map left, form right, with the map still a single
+        // container that fills its column.
+        $this->assertStringContainsString('lg:grid-cols-2', $html);
+        $this->assertStringContainsString('lg:h-full', $html);
+        $this->assertSame(1, substr_count($html, 'data-map="preview"'));
+
+        // The slider moves the circle with the silent command, no request (T20).
+        $this->assertStringContainsString('map:set-radius', $html);
+        $this->assertStringNotContainsString('wire:model.live="form.radius_km"', $html);
+    }
+
     public function test_the_initial_values_come_from_the_report(): void
     {
         $user = User::factory()->create();
@@ -159,6 +190,75 @@ final class EditReportTest extends TestCase
         $this->assertNotNull($outage->closed_at);
     }
 
+    public function test_the_accumulated_hours_are_shown_from_the_preview(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->create(['expires_at' => now()->addHours(6)]);
+
+        $component = Livewire::actingAs($user)->test(Edit::class, ['outage' => $outage]);
+
+        // The label shows the stored expiry plus the delta, in whole hours.
+        $this->assertSame(6, $component->instance()->previewRemainingHours());
+        $component->assertSee('Faltan 6 h');
+
+        $component->call('adjust', 6);
+
+        $this->assertSame(12, $component->instance()->previewRemainingHours());
+        $component->assertSee('Faltan 12 h');
+    }
+
+    public function test_the_accumulated_hours_stand_out_in_the_markup(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->create(['expires_at' => now()->addHours(6)]);
+
+        $component = Livewire::actingAs($user)->test(Edit::class, ['outage' => $outage]);
+
+        // The big number is the accumulated hours, with the preview expiry under it (D151).
+        $component
+            ->assertSeeHtml('data-hours-remaining')
+            ->assertSeeHtml('text-lg font-semibold')
+            ->assertSee('Faltan 6 h');
+
+        // One reset control per breakpoint: the text link hides from lg, the
+        // button hides below lg (max-lg:hidden cannot lose to inline-flex).
+        $component
+            ->assertSeeHtml('hover:text-text lg:hidden"')
+            ->assertSeeHtml('max-lg:hidden"');
+
+        $component->call('adjust', 6)->assertSee('Faltan 12 h');
+    }
+
+    public function test_the_hours_delta_resets_after_saving(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->create();
+
+        Livewire::actingAs($user)
+            ->test(Edit::class, ['outage' => $outage])
+            ->call('adjust', 3)
+            ->assertSet('form.hours', 3)
+            ->call('update')
+            ->assertHasNoErrors()
+            // The delta is spent: the counter starts again from the saved expiry.
+            ->assertSet('form.hours', 0);
+    }
+
+    public function test_the_radius_label_follows_the_slider(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->create(['radius_m' => 2500]);
+
+        // Without a browser there is no Alpine: the markup is what we can check.
+        Livewire::actingAs($user)
+            ->test(Edit::class, ['outage' => $outage])
+            ->assertSeeHtml('x-data="{ radius: 2.5 }"')
+            ->assertSeeHtml('x-on:input')
+            ->assertSeeHtml('x-text')
+            // The slider preview never asks the server (T20).
+            ->assertDontSeeHtml('wire:model.live="form.radius_km"');
+    }
+
     public function test_the_counter_keeps_hours_within_the_ceiling_and_the_floor(): void
     {
         $user = User::factory()->create();
@@ -186,5 +286,20 @@ final class EditReportTest extends TestCase
         $this->assertTrue($component->instance()->previewExpiresAt()->equalTo(
             $outage->expires_at->addHours(2),
         ));
+    }
+
+    /**
+     * Extrae y decodifica el atributo data-map-config del HTML renderizado.
+     *
+     * @return array<string, mixed>
+     */
+    private function mapConfig(string $html): array
+    {
+        $this->assertSame(1, preg_match('/data-map-config="([^"]+)"/', $html, $matches));
+
+        // El navegador decodifica las entidades al leer dataset; acá se imita.
+        $payload = html_entity_decode($matches[1]);
+
+        return json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
     }
 }

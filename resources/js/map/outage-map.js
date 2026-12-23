@@ -225,7 +225,7 @@ async function fetchOutages(url, signal) {
  *
  * @param {HTMLElement} element Contenedor con `data-map`.
  * @param {object} [options] Configuración que llega desde `data-map-config`.
- * @param {'public'|'picker'} [options.mode] Modo del mapa.
+ * @param {'public'|'picker'|'preview'} [options.mode] Modo del mapa.
  * @param {string} options.tileUrl Plantilla de teselas (admite `{key}`).
  * @param {string} [options.attribution] Atribución visible del proveedor.
  * @param {string|null} [options.tileKey] Clave del proveedor, inyectada en `{key}`.
@@ -233,6 +233,8 @@ async function fetchOutages(url, signal) {
  * @param {[number, number]} options.center Centro inicial `[lat, lng]`.
  * @param {number} options.zoom Zoom inicial.
  * @param {string|null} [options.endpoint] Endpoint JSON del modo público.
+ * @param {{lat: number, lng: number, radiusKm: number}} [options.initial] Punto y
+ *   radio iniciales del modo `preview` (D149).
  * @returns {Promise<object|null>} La instancia del mapa, o `null` si el
  *   contenedor se desconectó del DOM mientras se cargaba Leaflet.
  */
@@ -318,16 +320,22 @@ export async function createOutageMap(element, options = {}) {
         if (pin) {
             pin.setLatLng(selectedPoint);
         } else {
-            pin = L.marker(selectedPoint, { draggable: true, icon: pinIcon }).addTo(map);
+            // Solo el picker elige un punto: en preview el pin es decorativo,
+            // no se arrastra ni emite `map:point-selected`.
+            const draggable = options.mode === 'picker';
 
-            pin.on('dragend', () => {
-                const position = pin.getLatLng();
+            pin = L.marker(selectedPoint, { draggable, icon: pinIcon }).addTo(map);
 
-                // Mueve también el estado y la vista previa: sin esto el
-                // círculo quedaba en el centro anterior.
-                setSelectedPoint(position.lat, position.lng);
-                emit('map:point-selected', { lat: position.lat, lng: position.lng });
-            });
+            if (draggable) {
+                pin.on('dragend', () => {
+                    const position = pin.getLatLng();
+
+                    // Mueve también el estado y la vista previa: sin esto el
+                    // círculo quedaba en el centro anterior.
+                    setSelectedPoint(position.lat, position.lng);
+                    emit('map:point-selected', { lat: position.lat, lng: position.lng });
+                });
+            }
         }
 
         // Si ya había un radio elegido (slider antes del primer clic), el
@@ -449,6 +457,25 @@ export async function createOutageMap(element, options = {}) {
     element.addEventListener('map:set-radius', (event) => {
         drawRadiusPreview(event.detail.km);
     }, { signal: controller.signal });
+
+    // Modo preview (M09, D149): centra el mapa en el punto del corte y dibuja
+    // el pin y el círculo del radio SIN interacción de elección: no hay handler
+    // de clic, el pin no se arrastra y no se emite `map:point-selected`. El
+    // slider mueve el círculo con el comando silencioso `map:set-radius`.
+    if (options.mode === 'preview' && options.initial) {
+        const initialLat = Number(options.initial.lat);
+        const initialLng = Number(options.initial.lng);
+        const initialKm = Number(options.initial.radiusKm);
+
+        if (isValidCoordinate(initialLat, initialLng)) {
+            map.setView([initialLat, initialLng], options.zoom);
+            setSelectedPoint(initialLat, initialLng);
+
+            if (Number.isFinite(initialKm) && initialKm > 0) {
+                drawRadiusPreview(initialKm);
+            }
+        }
+    }
 
     function fitToOutages() {
         const bounds = outagesLayer.getBounds();
