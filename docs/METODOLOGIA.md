@@ -204,10 +204,3 @@ planificacion/
 ```
 
 Las decisiones relevantes están resumidas en el repositorio, en `ARCHITECTURE.md` (ADR).
-
-## Límites
-
-- **Tiempos:** no hay registro completo por fase en todos los módulos. Donde falta, no se citan cifras.
-- **Pruebas de JavaScript:** el proyecto no tiene runner de pruebas para la interfaz. El adaptador del mapa se cubre con pruebas de vista y una lista manual (D85).
-- **Cifras de tests:** hay cifras distintas en distintos documentos. Se citan solo con su fecha de ejecución.
-- **Revisión humana:** la IA se equivoca. El método reduce el riesgo, no lo elimina.
