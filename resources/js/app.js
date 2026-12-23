@@ -483,7 +483,9 @@ let remainingTicker = null;
 
 // La instancia vive detrás de la promesa del import dinámico de Leaflet.
 async function withMap(element, callback) {
-    const instance = await boots.get(element);
+    // La promesa del import puede rechazar (red, chunk): no dejamos una
+    // promesa sin manejar ni un clic muerto.
+    const instance = await boots.get(element)?.catch(() => null);
 
     if (instance) {
         callback(instance);
@@ -509,7 +511,7 @@ function appendListDetail(list, label, value, remaining = null) {
 }
 
 // La lista es el complemento accesible del popup: mismo detalle, HTML
-// semántico y solo nodos con textContent (sin HTML crudo).
+// semántico y solo nodos con textContent (nunca innerHTML).
 function renderList(list, outages) {
     list.replaceChildren();
 
@@ -563,6 +565,12 @@ function wirePanel(panel) {
     };
 
     mapElement.addEventListener('map:outages-loading', (event) => {
+        // El intento arrancó: el botón se oculta acá y no en el clic, así no
+        // desaparece cuando el reload no llega a dispararse (F18).
+        if (retry) {
+            retry.hidden = true;
+        }
+
         if (event.detail?.first) {
             setCounter('Cargando cortes…');
         }
@@ -593,6 +601,12 @@ function wirePanel(panel) {
     });
 
     mapElement.addEventListener('map:outages-error', () => {
+        // Si la primera carga falló, «Cargando cortes…» ya no es cierto: el
+        // aviso de error es el que manda (F17).
+        if (counter?.textContent === 'Cargando cortes…') {
+            setCounter('');
+        }
+
         if (retry) {
             retry.hidden = false;
         }
@@ -606,7 +620,6 @@ function wirePanel(panel) {
 
     if (retry) {
         retry.addEventListener('click', () => {
-            retry.hidden = true;
             withMap(mapElement, (instance) => instance.reload());
         });
     }
@@ -658,7 +671,11 @@ function bootMaps() {
 // `livewire:navigated` también corre en la carga inicial; el WeakMap y el
 // WeakSet evitan duplicados en todos los casos.
 document.addEventListener('livewire:navigating', () => {
-    document.querySelectorAll('[data-map]').forEach(destroyMap);
+    document.querySelectorAll('[data-map]').forEach((element) => {
+        destroyMap(element);
+        // La instancia murió: no dejar la promesa vieja en el WeakMap.
+        boots.delete(element);
+    });
     window.clearInterval(remainingTicker);
     remainingTicker = null;
 });

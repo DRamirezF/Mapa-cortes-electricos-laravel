@@ -345,10 +345,11 @@ export async function createOutageMap(element, options = {}) {
         element.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
     }
 
-    // Un solo aviso de teselas por instancia: si OSM falla en todas las
-    // teselas, no queremos un evento por cada una.
+    // Un solo aviso de teselas por instancia y solo en el mapa público: es su
+    // contrato (M10). Si OSM falla en todas las teselas, no queremos un evento
+    // por cada una.
     tileLayer.on('tileerror', () => {
-        if (tilesErrorEmitted) {
+        if (options.mode !== 'public' || !options.endpoint || tilesErrorEmitted) {
             return;
         }
 
@@ -414,7 +415,7 @@ export async function createOutageMap(element, options = {}) {
             drawnOutages = [];
             lastOutagesSignature = null;
 
-            return false;
+            return true;
         }
 
         // Se firma el payload NORMALIZADO: un campo extra no fuerza un
@@ -443,6 +444,13 @@ export async function createOutageMap(element, options = {}) {
             const radius = Number(outage.radius_m);
 
             if (!isValidCoordinate(lat, lng) || !Number.isFinite(radius) || radius <= 0) {
+                return;
+            }
+
+            // Un id nulo o repetido rompería la igualdad entre `count` y
+            // `outages`: `circlesById` pisa la entrada y el círculo anterior
+            // queda huérfano. Se descarta antes de dibujar.
+            if (outage.id === null || circlesById.has(String(outage.id))) {
                 return;
             }
 
@@ -584,8 +592,8 @@ export async function createOutageMap(element, options = {}) {
     // Un solo fetch por vez (`isFetching`) y ninguno con la pestaña oculta ni
     // durante el backoff de un 429. El bbox se arma SIEMPRE con los bounds
     // del momento del fetch.
-    async function reloadOutages() {
-        if (document.hidden || isFetching || Date.now() < backoffUntil) {
+    async function reloadOutages(force = false) {
+        if (controller.signal.aborted || document.hidden || isFetching || (!force && Date.now() < backoffUntil)) {
             return;
         }
 
@@ -649,7 +657,7 @@ export async function createOutageMap(element, options = {}) {
             }
         }, { signal: controller.signal });
 
-        polling = setInterval(reloadOutages, baseIntervalMs);
+        polling = setInterval(() => reloadOutages(), baseIntervalMs);
         reloadOutages();
     }
 
@@ -658,6 +666,7 @@ export async function createOutageMap(element, options = {}) {
         clearInterval(polling);
         clearTimeout(debounceTimer);
         stopPopupTicker();
+        tileLayer.off('tileerror');
         statusElement.remove();
         map.remove();
         instances.delete(element);
@@ -669,7 +678,9 @@ export async function createOutageMap(element, options = {}) {
         setRadiusPreview,
         fitToOutages,
         invalidateSize,
-        reload: reloadOutages,
+        // Pedido por el usuario: ignora el backoff del 429 (F12); el polling
+        // automático lo sigue respetando.
+        reload: () => reloadOutages(true),
         destroy,
     };
 
