@@ -8,8 +8,12 @@
         <p role="status" class="w-fit rounded-[var(--radius)] bg-accent-soft px-3 py-2 text-sm text-text">{{ session('status') }}</p>
     @endif
 
+    @error('close')
+        <p id="close-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-3 py-2 text-sm text-text">{{ $message }}</p>
+    @enderror
+
     {{-- No map here (D148): the location is never edited (L136). --}}
-    <form class="flex flex-col gap-5">
+    <form wire:submit="update" class="flex flex-col gap-5">
         <div class="flex flex-col gap-1.5">
             <label for="form.radius_km" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Radio</label>
             <input
@@ -26,20 +30,38 @@
             @enderror
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
-            <div class="flex flex-col gap-1.5">
-                <label for="form.duration_type" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Duración</label>
-                <select id="form.duration_type" wire:model.live="form.duration_type" class="rounded-[var(--radius)] border border-border bg-bg px-3 py-2 text-sm text-text focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
-                    <option value="fixed">Duración fija</option>
-                    <option value="until_closed">Hasta que lo cierre</option>
-                </select>
-                @error('form.duration_type')
-                    <p id="form.duration_type-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
-                @enderror
+        <div class="flex flex-col gap-1.5">
+            <label for="form.duration_type" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Duración</label>
+            <select id="form.duration_type" wire:model.live="form.duration_type" class="rounded-[var(--radius)] border border-border bg-bg px-3 py-2 text-sm text-text focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                <option value="fixed">Duración fija</option>
+                <option value="until_closed">Hasta que lo cierre</option>
+            </select>
+            @error('form.duration_type')
+                <p id="form.duration_type-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- The counter lives in Livewire (D151): every button is a request and
+             the server computes the preview with the same semantics as
+             UpdateOutage::resolveExpiry() (D24). --}}
+        <div class="flex flex-col gap-3 rounded-[var(--radius)] border border-border p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Vence</span>
+                <x-time :value="$this->previewExpiresAt()" />
             </div>
 
             {{-- hours is a signed delta here (D24): the Action applies it to the stored expiry. --}}
             @if ($this->form->duration_type === 'fixed')
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-button wire:click="adjust(-12)" wire:loading.attr="disabled" wire:target="adjust(-12)" :disabled="! $this->canAdd(-12)">−12 h</x-button>
+                    <x-button wire:click="adjust(-6)" wire:loading.attr="disabled" wire:target="adjust(-6)" :disabled="! $this->canAdd(-6)">−6 h</x-button>
+                    <x-button wire:click="adjust(-1)" wire:loading.attr="disabled" wire:target="adjust(-1)" :disabled="! $this->canAdd(-1)">−1 h</x-button>
+                    <x-button wire:click="adjust(1)" wire:loading.attr="disabled" wire:target="adjust(1)" :disabled="! $this->canAdd(1)">+1 h</x-button>
+                    <x-button wire:click="adjust(6)" wire:loading.attr="disabled" wire:target="adjust(6)" :disabled="! $this->canAdd(6)">+6 h</x-button>
+                    <x-button wire:click="adjust(12)" wire:loading.attr="disabled" wire:target="adjust(12)" :disabled="! $this->canAdd(12)">+12 h</x-button>
+                    <x-button variant="secondary" wire:click="resetHours" wire:loading.attr="disabled" wire:target="resetHours">Borrar</x-button>
+                </div>
+
                 <x-field
                     name="form.hours"
                     label="Ajuste de horas"
@@ -47,6 +69,11 @@
                     wire:model="form.hours"
                     min="{{ -$maxHours }}"
                     max="{{ $maxHours }}" />
+            @else
+                {{-- Without the numeric field the error still has to be visible (REQ-04.5). --}}
+                @error('form.hours')
+                    <p id="form.hours-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-2 py-1 text-xs text-text">{{ $message }}</p>
+                @enderror
             @endif
         </div>
 
@@ -55,5 +82,16 @@
             label="Descripción (opcional)"
             wire:model="form.description"
             maxlength="{{ $maxDescription }}">{{ $this->form->description }}</x-textarea>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <x-button type="submit" wire:loading.attr="disabled" wire:target="update">
+                <span wire:loading.remove wire:target="update">Guardar cambios</span>
+                <span wire:loading wire:target="update">Guardando…</span>
+            </x-button>
+            <x-button variant="secondary" wire:click="close" wire:loading.attr="disabled" wire:target="close">
+                <span wire:loading.remove wire:target="close">La electricidad ha vuelto</span>
+                <span wire:loading wire:target="close">Cerrando…</span>
+            </x-button>
+        </div>
     </form>
 </div>
