@@ -45,7 +45,7 @@
                         <div class="flex flex-wrap justify-end items-center gap-2">
                             {{-- Only a report that can still be edited links to the edit page. --}}
                             @if ($outage->effectiveStatus() === \App\Enums\OutageStatus::Active)
-                                <a href="{{ route('reports.edit', $outage) }}" class="text-sm text-text-muted hover:text-text underline-offset-4 hover:underline">Editar</a>
+                                <a href="{{ route('reports.edit', $outage) }}" wire:loading.remove wire:target="close('{{ $outage->id }}')" class="text-sm text-text-muted hover:text-text underline-offset-4 hover:underline">Editar</a>
                             @endif
 
                             @if ($outage->effectiveStatus() !== \App\Enums\OutageStatus::Closed)
