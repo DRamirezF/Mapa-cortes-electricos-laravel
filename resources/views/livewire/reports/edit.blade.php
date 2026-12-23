@@ -78,28 +78,33 @@
 
                 {{-- Three groups in natural order (subtract, add, reset). Each
                      group is a 3-column grid so its buttons share one width. On
-                     mobile they stack with a wide gap and 44 px touch targets;
-                     from lg they spread with justify-between. --}}
-                <div class="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-6">
+                     mobile they stack with a wide gap and 44 px touch targets,
+                     and the add group is reversed (bigger step closest to the
+                     thumb); from lg they spread with justify-between. --}}
+                <div class="flex flex-col gap-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
                     <div class="grid shrink-0 grid-cols-3 gap-2">
                         <x-button wire:click="adjust(-12)" wire:loading.attr="disabled" wire:target="adjust(-12)" :disabled="! $this->canAdd(-12)" class="min-h-11 lg:min-h-0">−12 h</x-button>
                         <x-button wire:click="adjust(-6)" wire:loading.attr="disabled" wire:target="adjust(-6)" :disabled="! $this->canAdd(-6)" class="min-h-11 lg:min-h-0">−6 h</x-button>
                         <x-button wire:click="adjust(-1)" wire:loading.attr="disabled" wire:target="adjust(-1)" :disabled="! $this->canAdd(-1)" class="min-h-11 lg:min-h-0">−1 h</x-button>
                     </div>
-                    <div class="grid shrink-0 grid-cols-3 gap-2">
-                        <x-button wire:click="adjust(1)" wire:loading.attr="disabled" wire:target="adjust(1)" :disabled="! $this->canAdd(1)" class="min-h-11 lg:min-h-0">+1 h</x-button>
-                        <x-button wire:click="adjust(6)" wire:loading.attr="disabled" wire:target="adjust(6)" :disabled="! $this->canAdd(6)" class="min-h-11 lg:min-h-0">+6 h</x-button>
-                        <x-button wire:click="adjust(12)" wire:loading.attr="disabled" wire:target="adjust(12)" :disabled="! $this->canAdd(12)" class="min-h-11 lg:min-h-0">+12 h</x-button>
+                    {{-- max-lg:flex overrides the grid only on mobile: the three
+                         buttons keep the same width through flex-1. --}}
+                    <div class="grid shrink-0 grid-cols-3 gap-2 max-lg:flex max-lg:flex-row-reverse">
+                        <x-button wire:click="adjust(1)" wire:loading.attr="disabled" wire:target="adjust(1)" :disabled="! $this->canAdd(1)" class="min-h-11 max-lg:flex-1 lg:min-h-0">+1 h</x-button>
+                        <x-button wire:click="adjust(6)" wire:loading.attr="disabled" wire:target="adjust(6)" :disabled="! $this->canAdd(6)" class="min-h-11 max-lg:flex-1 lg:min-h-0">+6 h</x-button>
+                        <x-button wire:click="adjust(12)" wire:loading.attr="disabled" wire:target="adjust(12)" :disabled="! $this->canAdd(12)" class="min-h-11 max-lg:flex-1 lg:min-h-0">+12 h</x-button>
                     </div>
                     {{-- Reset: a lightweight text link on mobile and the secondary
-                         button from lg. One visible per breakpoint, same target. --}}
+                         button from lg. One visible per breakpoint, same target.
+                         max-lg:hidden cannot lose against the button's base
+                         inline-flex: the variant only applies under lg. --}}
                     <button
                         type="button"
                         wire:click="resetHours"
                         wire:loading.attr="disabled"
                         wire:target="resetHours"
-                        class="inline-flex min-h-11 items-center text-sm text-text-muted underline underline-offset-4 hover:text-text lg:hidden">Reiniciar</button>
-                    <x-button variant="secondary" wire:click="resetHours" wire:loading.attr="disabled" wire:target="resetHours" class="hidden lg:inline-flex">Reiniciar</x-button>
+                        class="inline-flex min-h-11 items-center self-center text-sm text-text-muted underline underline-offset-4 hover:text-text lg:hidden">Reiniciar</button>
+                    <x-button variant="secondary" wire:click="resetHours" wire:loading.attr="disabled" wire:target="resetHours" class="max-lg:hidden">Reiniciar</x-button>
                 </div>
 
                 @error('form.hours')

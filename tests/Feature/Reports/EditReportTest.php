@@ -220,6 +220,12 @@ final class EditReportTest extends TestCase
             ->assertSeeHtml('text-lg font-semibold')
             ->assertSee('Faltan 6 h');
 
+        // One reset control per breakpoint: the text link hides from lg, the
+        // button hides below lg (max-lg:hidden cannot lose to inline-flex).
+        $component
+            ->assertSeeHtml('hover:text-text lg:hidden"')
+            ->assertSeeHtml('max-lg:hidden"');
+
         $component->call('adjust', 6)->assertSee('Faltan 12 h');
     }
 
