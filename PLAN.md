@@ -362,37 +362,14 @@ No son errores del plan: es el plan congelado (T02).
 - Al escribir esta sección quedaban pendientes el merge final de M10 y de M11 a `main`, y el
   envío del correo de entrega con la URL del repositorio.
 
-### 9. Anexo: línea de tiempo reconstruida (git + GitHub)
-
-> No son horas de esfuerzo medidas: es la ventana de calendario entre el primer PR abierto y
-> el último mergeado de cada módulo, sacada de los timestamps de `git` y de la API de GitHub.
-> Se agrega para dejar la comparación planificado-vs-real lo más explícita posible con los
-> datos que existen. Todo en UTC.
-
-| Módulo | Estimado (este plan) | Ventana real | PRs |
-|---|---|---|---|
-| M00 | 2,25 h | 5 min | #1 |
-| M01 | 4,25 h | 23 min | #2 |
-| M07 | 2,5 h | 3 h 25 | #3 |
-| M02 | 2 h | 19 h 07 (con pausa) | #4-#6 |
-| M08 | 2,75 h | 5 min | #7 |
-| M03 | 3,5 h | 6 min | #8 |
-| M04 | 1,75 h | 13 h 39 | #9 |
-| M05 | 1,75 h | 2 h 20 | #10-#14 |
-| M06 | 2,25 h | 2 h 01 | #12-#19 |
-| M09 | 5 h | 10 h 56 | #20-#32, #40 |
-| M10 | 2,25 h | 1 h 09 | #33-#39, #43-#44 |
-| M11 | 2,75 h | 22 min | #42 |
-| Correcciones finales | — | 24 min | #45-#47 |
-
-Ventana total: 19 dic 16:43 → 23 dic 16:40, unas **96 h de calendario** frente a las
-**33 h estimadas** de trabajo.
+### 9. Anexo: tiempos reales (lo que los datos permiten decir)
 
 **Por qué no se puede atribuir un tiempo por módulo.** Muchas tareas corrieron en paralelo,
 con ramas simultáneas y subagentes de IA trabajando a la vez: M05 y M06 se solapan (PRs
 #10-#19), M09 y M10 también (#29-#30 contra #33-#39), y M10 con M11 (#42 contra #43-#44).
-Las ventanas se pisan y **no se suman**. Además, el trabajo con IA en paralelo no equivale a
-horas humanas: M04 es el caso documentado en `RETRO-NOTAS.md` (~1 h 02 de implementación en
+Las ventanas se pisan y **no se suman**; por ejemplo, M00 muestra 5 minutos de ventana de PR
+porque el plan y la arquitectura ya estaban escritos cuando se abrió. Además, el trabajo
+con IA en paralelo no equivale a horas humanas: M04 es el caso documentado en `RETRO-NOTAS.md` (~1 h 02 de implementación en
 6 commits contra ~2 h 10 de sesión completa).
 
 **La investigación también insume tiempo fuera de esas ventanas.** Varios módulos cuentan
@@ -401,6 +378,10 @@ generado en tareas asignadas para ejecutarse durante la noche. Ese tiempo de inv
 no aparece en la ventana del PR del módulo: cuando el módulo arrancaba, buena parte del
 contexto ya estaba investigada. Es otra razón por la que la columna real no es comparable
 uno a uno con la estimación.
+
+**Lo único medible** es la ventana de calendario: del 19 dic 16:43 al 23 dic 16:40 (UTC),
+unas **96 h** frente a las **33 h estimadas** de trabajo. No son comparables como esfuerzo,
+pero muestran que el trabajo se comprimió en 4 días con la reserva del miércoles absorbida.
 
 Lo que sí se puede concluir: el plan subestimó el volumen (sobre todo por los tests) y el
 calendario, que concentraba tres módulos en el domingo; lo que no falló fue la secuencia de
