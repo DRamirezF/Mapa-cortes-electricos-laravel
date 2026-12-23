@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-6" x-data="{ radius: {{ $this->form->radius_km }} }">
     <header>
         <h1 class="text-2xl font-semibold tracking-tight text-text">Editar reporte</h1>
         <p class="mt-1 text-sm text-text-muted">Ajusta el radio, la duración y la descripción del corte.</p>
@@ -12,11 +12,23 @@
         <p id="close-error" role="alert" class="w-fit rounded-[var(--radius)] bg-accent-soft px-3 py-2 text-sm text-text">{{ $message }}</p>
     @enderror
 
-    {{-- No map here (D148): the location is never edited (L136). --}}
+    {{-- Read-only preview of the report (D148, D165 reopened): the location is
+         never edited (L136), so the map only centers on the report and draws its
+         radius. The slider below moves the circle through the silent command
+         `map:set-radius` without a request; the pin never moves. --}}
+    <x-map
+        mode="preview"
+        x-ref="map"
+        :lat="$this->outage->lat"
+        :lng="$this->outage->lng"
+        :radiusKm="$this->form->radius_km"
+        class="h-72" />
+
     <form wire:submit="update" class="flex flex-col gap-5">
         {{-- Radius: deferred model (T20, never .live) and an Alpine-only preview
-             (D173): the label follows the slider without a request. --}}
-        <div class="flex flex-col gap-1.5" x-data="{ radius: {{ $this->form->radius_km }} }">
+             (D173): the label follows the slider without a request, and the
+             circle follows it through `map:set-radius`. --}}
+        <div class="flex flex-col gap-1.5">
             <label for="form.radius_km" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Radio</label>
             <input
                 id="form.radius_km"
@@ -25,7 +37,7 @@
                 max="{{ $maxRadius }}"
                 step="{{ $minRadius }}"
                 wire:model="form.radius_km"
-                x-on:input="radius = Number($event.target.value)"
+                x-on:input="radius = Number($event.target.value); if ($refs.map) { $refs.map.dispatchEvent(new CustomEvent('map:set-radius', { detail: { km: radius } })); }"
                 class="w-full accent-accent">
             <span data-radius-value x-text="radius.toLocaleString('es', { maximumFractionDigits: 1 }) + ' km'" class="font-mono text-[11px] uppercase tracking-widest text-text-muted">{{ $this->form->radius_km }} km</span>
             <span class="font-mono text-[11px] uppercase tracking-widest text-text-muted">Radio reportado: <x-radius :meters="$this->outage->radius_m" /></span>

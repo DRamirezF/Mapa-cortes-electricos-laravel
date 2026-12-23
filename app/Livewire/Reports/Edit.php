@@ -56,11 +56,14 @@ final class Edit extends Component
     /**
      * findOrFail without an owner filter is deliberate: a foreign report is
      * a 403 from the Policy inside UpdateOutage, never a 404 (D154).
+     *
+     * withCoordinates() is mandatory because the preview map reads lat/lng:
+     * without it the accessors throw a LogicException (D105).
      */
     #[Computed]
     public function outage(): Outage
     {
-        return Outage::query()->findOrFail($this->outageId);
+        return Outage::query()->withCoordinates()->findOrFail($this->outageId);
     }
 
     /**

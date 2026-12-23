@@ -33,6 +33,31 @@ final class EditReportTest extends TestCase
             ->assertOk();
     }
 
+    public function test_the_edit_page_shows_a_read_only_preview_map(): void
+    {
+        $user = User::factory()->create();
+        $outage = Outage::factory()->for($user)->create(['radius_m' => 2500]);
+
+        $component = Livewire::actingAs($user)->test(Edit::class, ['outage' => $outage]);
+
+        $component->assertOk()->assertSeeHtml('data-map="preview"');
+
+        $html = $component->html();
+        $config = $this->mapConfig($html);
+
+        $this->assertArrayHasKey('initial', $config);
+        $this->assertSame(2.5, $config['initial']['radiusKm']);
+        $this->assertIsNumeric($config['initial']['lat']);
+        $this->assertIsNumeric($config['initial']['lng']);
+
+        // The container stays out of the morph: one map after re-render (T21).
+        $this->assertStringContainsString('wire:ignore', $html);
+
+        // The slider moves the circle with the silent command, no request (T20).
+        $this->assertStringContainsString('map:set-radius', $html);
+        $this->assertStringNotContainsString('wire:model.live="form.radius_km"', $html);
+    }
+
     public function test_the_initial_values_come_from_the_report(): void
     {
         $user = User::factory()->create();
@@ -233,5 +258,20 @@ final class EditReportTest extends TestCase
         $this->assertTrue($component->instance()->previewExpiresAt()->equalTo(
             $outage->expires_at->addHours(2),
         ));
+    }
+
+    /**
+     * Extrae y decodifica el atributo data-map-config del HTML renderizado.
+     *
+     * @return array<string, mixed>
+     */
+    private function mapConfig(string $html): array
+    {
+        $this->assertSame(1, preg_match('/data-map-config="([^"]+)"/', $html, $matches));
+
+        // El navegador decodifica las entidades al leer dataset; acá se imita.
+        $payload = html_entity_decode($matches[1]);
+
+        return json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
     }
 }
