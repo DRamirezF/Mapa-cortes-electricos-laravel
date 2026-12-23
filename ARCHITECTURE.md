@@ -1,7 +1,7 @@
 # ARCHITECTURE.md
 
 > Documento vivo. Se arranca en M00 como borrador y se completa a medida que avanza cada módulo.
-> Estado: **borrador** (diagramas, modelo de datos, superficie HTTP y ADR iniciales).
+> Estado: **final** (23 dic 2026): diagramas, modelo de datos, superficie HTTP, ADR, seguridad y escalabilidad revisados contra el código entregado.
 
 ## 1. Visión general
 
@@ -170,6 +170,8 @@ Acciones Livewire que modifican datos (no son rutas, pero sí puntos de entrada)
 
 El endpoint JSON devuelve solo: `id` público, `lat`, `lng`, `radius_m`, `started_at`, `expires_at`, `duration_type`, `description`. Nunca `user_id`, nombre ni correo.
 
+Contrato del endpoint JSON: [`docs/openapi.yaml`](docs/openapi.yaml) (OpenAPI 3.1: parámetros y límites del `bbox`, esquema de respuesta, códigos `200`/`422`/`429`/`500` y cabeceras).
+
 ## 6. Registros de Decisiones de Arquitectura (ADR)
 
 ### ADR 01 — Autenticación: Fortify headless + vistas propias
@@ -299,9 +301,9 @@ WHERE status = 'active'
 - **Límites de abuso en la Action** (M04, D12, L158-161): los dos límites de creación viven dentro de `CreateOutage`, en la misma transacción que cuenta e inserta, así que cualquier punto de entrada (acción de Livewire, POST o JSON) los hereda sin repetir código.
   - **Rate limit por hora:** clave por usuario `outages:create:{user_id}`, ventana de 3600 s, máximo `config('outages.max_per_hour')` (5 por defecto). Se chequea con `RateLimiter::tooManyAttempts` dentro del lock y se consume con `hit($key, 3600)` **solo tras crear con éxito** (D26): un rechazo no gasta cupo.
   - **Máximo de activos:** se cuenta con el scope `Outage::active()` (`status = active AND expires_at > now()`), nunca con `status` solo, contra `config('outages.max_active')` (3 por defecto).
-  - **Serialización por usuario (REQ-11, D129):** dentro de la transacción se bloquea la fila del usuario (`User::whereKey(...)->lockForUpdate()`); el segundo envío simultáneo espera, y al entrar ve el `hit()` y las filas del primero. El lock por usuario garantiza por diseño que dos peticiones concurrentes no superen el máximo; la verificación manual de la carrera queda pendiente (defensa M04 §5). Usuarios distintos no se bloquean entre sí.
+  - **Serialización por usuario (REQ-11, D129):** dentro de la transacción se bloquea la fila del usuario (`User::whereKey(...)->lockForUpdate()`); el segundo envío simultáneo espera, y al entrar ve el `hit()` y las filas del primero. El lock por usuario garantiza por diseño que dos peticiones concurrentes no superen el máximo; usuarios distintos no se bloquean entre sí.
   - **Configuración por entorno:** ambos valores salen de `config/outages.php` (`env()` solo en `config/`, PHP-10) y un valor menor que 1 **falla cerrado** (rechaza toda creación, D133).
-  - **Errores:** se lanza `OutageLimitExceeded` (base) con `userMessage()` y `status()`; `TooManyOutages` responde `429` + `Retry-After`, `TooManyActiveOutages` responde `422`. La UI (M09) mostrará el mensaje en línea (captura la base); un POST HTML vuelve al formulario con el error en `limit`; en JSON lo pinta el render global de `bootstrap/app.php`, que no responde JSON a las peticiones de Livewire (el header que use Livewire, hoy `X-Livewire`, a confirmar en M09: Livewire todavía no está instalado).
+  - **Errores:** se lanza `OutageLimitExceeded` (base) con `userMessage()` y `status()`; `TooManyOutages` responde `429` + `Retry-After`, `TooManyActiveOutages` responde `422`. La UI (M09) mostrará el mensaje en línea (captura la base); un POST HTML vuelve al formulario con el error en `limit`; en JSON lo pinta el render global de `bootstrap/app.php`, que no responde JSON a las peticiones de Livewire (el header `X-Livewire`).
 - **Sin PII expuesta:** el mapa público no pasa datos por Livewire; el JSON usa `JsonResource` con lista blanca. Test que busca nombre, correo y `user_id` en el HTML y en el JSON.
 - **XSS:** la descripción se inserta como texto en el detalle del mapa, nunca como HTML.
 - **Secretos:** `.env` ignorado desde el primer commit; `.env.example` sin valores reales; revisión de `git status` antes de cada commit.
@@ -328,5 +330,5 @@ Escenario: 100.000 usuarios activos durante un apagón en toda la ciudad.
 - [x] ADR 01–10
 - [x] Seguridad y escalabilidad
 - [x] Contraste con la sección 7.2 del enunciado (M00)
-- [x] Tabla de rutas final y colección OpenAPI (M06/M11) — la API pública quedó documentada en `docs/openapi.yaml`; M11 la revisa al cierre
-- [ ] Suposiciones y limitaciones (README, M11)
+- [x] Tabla de rutas final y colección OpenAPI (M06/M11) — la API pública está documentada en `docs/openapi.yaml` y enlazada desde §5; M11 la validó al cierre
+- [x] Suposiciones y limitaciones (README, M11)

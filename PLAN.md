@@ -256,3 +256,109 @@ Probabilidad e impacto: A = alto, M = medio, B = bajo.
 ## Retrospectiva
 
 Se completa al final del proyecto.
+
+> Escrita el 23 de diciembre de 2026, al cerrar la entrega. La línea anterior es parte del
+> plan original congelado: se conserva y la Retrospectiva se agrega debajo, sin tocar las
+> estimaciones ni el calendario de arriba. Donde un dato no quedó registrado se dice, no se
+> inventa.
+
+### 1. Resumen
+
+Se entregaron los 12 módulos planificados en un repositorio público de GitHub, dentro del
+plazo (miércoles 23, 17:27): app Laravel única con Docker, mapa público, reportes
+autenticados (crear, editar, cerrar, listar), API JSON documentada, expiración, límites de
+abuso, autenticación y sistema de diseño. El plan estimaba 33 horas. Las horas reales no se
+registraron de forma sistemática (§4); lo que sí consta es el historial de merges (§5).
+
+### 2. Qué salió bien
+
+- El primer commit contiene solo `PLAN.md`, `.gitignore` y `.gitattributes` (T01/R4), y cada
+  módulo se integró con su rama y sus pull requests (#1 a #40): el historial se puede
+  revisar commit a commit (L290).
+- `ARCHITECTURE.md` se escribió como borrador el primer día y se completó con cada módulo:
+  al cierre tiene las 9 casillas en `[x]` y todos los ADR contrastados con el código.
+- Los tests corren contra PostgreSQL + PostGIS reales desde el principio (D18, R24): nunca
+  hubo una sorpresa de «funciona en SQLite». La suite final son 327 tests.
+- El orden M07 antes que M02 evitó re-estilizar las pantallas de autenticación.
+- La documentación de la API (`docs/openapi.yaml`, OpenAPI 3.1) se hizo junto al endpoint
+  (M06) y no se dejó para el final.
+
+### 3. Qué costó más de lo estimado
+
+- **M03:** estimado ~930 líneas y salieron ~2.100 con tests (D122, `size:exception`). Los
+  tests dominan el volumen.
+- **M02 y M04:** también superaron el presupuesto de 400 líneas por sub-rama (D66; M04,
+  ~811 líneas en 9 commits).
+- **M09:** la estimación era 5 h, pero sus PRs (#20 a #32 y #40) se merguearon el 23 entre
+  las 04:29 y las 11:21: se llevó gran parte de la madrugada.
+- **El calendario** subestimó la secuencia completa: el martes concentraba demasiado
+  trabajo y se materializó el riesgo R27. Los builds de Docker en Windows (R8) también suman
+  tiempo muerto.
+
+### 4. Estimado vs real (horas)
+
+Fuente prevista: las descripciones de los PR (PLAN §3). **No están registradas de forma
+sistemática**: solo M01 y M07 dejaron tablas de tiempos parciales, y M04 se aproximó por
+timestamps de commits (`RETRO-NOTAS.md`). Las horas de pared además no equivalen a horas
+humanas: buena parte del trabajo se hizo con subagentes de IA en paralelo.
+
+| Módulo | Estimado | Real registrado | Nota |
+|---|---|---|---|
+| M00 | 2,25 h | — | |
+| M01 | 4,25 h | tabla parcial (PR #2) | parte se hizo en el sandbox nocturno |
+| M07 | 2,5 h | tabla parcial (PR #3) | |
+| M02 | 2 h | — | `size:exception` (D66) |
+| M03 | 3,5 h | — | ~930 → ~2.100 líneas (D122) |
+| M04 | 1,75 h | ~2 h 10 de sesión completa | aproximado por timestamps |
+| M05 | 1,75 h | — | |
+| M06 | 2,25 h | — | |
+| M08 | 2,75 h | — | |
+| M09 | 5 h | — | 12 PRs |
+| M10 | 2,25 h | — | PRs #33 a #39 |
+| M11 | 2,75 h | — | esta entrega |
+| **Total** | **33 h** | **[sin registro completo]** | |
+
+### 5. Calendario: planificado vs real
+
+Horas locales (UTC−3), tomadas de los merges de git y de los PR.
+
+| Día (plan) | Planificado | Real |
+|---|---|---|
+| Sáb 19 | M00, M01 | M00 (12:48) y M01 (23:11) ✅ |
+| Dom 20 | M07, M02, M03 | Solo M07 (17:04) ❌ |
+| Lun 21 | M04, M05, M06, M08, M09 (9.1) | M02 (16:28) y M08 (16:48); el resto no |
+| Mar 22 | M09 (resto), M10, M11 | M03 (00:33), M04 (15:59), M05 (20:35) y M06 (21:54) |
+| Mié 23 (reserva) | — | M09 (06:51 y 11:21), M10 (PRs #33-#39 en su tracker) y M11 (entrega) |
+
+Desvío neto: ~1,5 días de atraso frente al plan, absorbidos por el día de reserva.
+
+### 6. Discrepancias entre `PLAN.md` y la implementación
+
+No son errores del plan: es el plan congelado (T02).
+- Terminología: `ARCHITECTURE.md` dice «creación» donde el plan dice «alta» (`created_at`).
+- Test runner: PHPUnit 12 (D18), no Pest. La imagen corre PHP 8.4, que cumple el 8.3+ del
+  enunciado (L59).
+- M02: el plan decía «Fortify sin vistas propias» (L89) y se terminaron vistas Blade propias.
+- M03: el plan decía límites de validación desde configuración (L101) y se usaron constantes
+  en `OutageRules`; `config/outages.php` quedó para límites de uso y bbox (D98).
+- M03: el plan decía que cada Action revalida que siga activo (L102); el cierre de un
+  reporte ya cerrado quedó idempotente (D108).
+- M08: el plan hablaba de íconos empaquetados con Vite (L141); se usa `divIcon` (D80).
+- M01: parte del trabajo se hizo de noche en el sandbox.
+
+### 7. Qué haría distinto
+
+- Presupuestar los módulos por líneas de tests incluidas: el plan subestimó el volumen real.
+- No concentrar tres módulos en un día (domingo 20): el calendario se cumplió el sábado y se
+  rompió el domingo.
+- Registrar horas reales por PR desde el primer módulo: el plan lo pedía y no se cumplió, así
+  que la comparación de horas de §4 queda incompleta.
+- Reservar la instalación limpia con más margen que el día de la entrega.
+
+### 8. Pendientes / fuera de alcance
+
+- Funcionalidades opcionales: ninguna implementada (sección 10 del enunciado: solo con todo
+  lo obligatorio en verde).
+- Al escribir esta sección quedaban pendientes el merge final de M10 y de M11 a `main`, y el
+  envío del correo de entrega con la URL del repositorio.
+
