@@ -62,7 +62,10 @@ final class OutageMapValidationTest extends TestCase
 
     public function test_malformed_bbox_is_422(): void
     {
-        $malformed = ['abc', '1,2,3', '1,2,3,4,5', '1, 2, 3, 4', '1;2;3;4', '1.2.3.4', '+1,2,3,4', '1e2,0,1,0', "1,2,3,4\n"];
+        // "1,2,3,4\n" is not tested: Laravel's TrimStrings middleware strips the
+        // trailing newline before validation, so the regex never sees it raw.
+        // The pattern still ends in /D as defense in depth.
+        $malformed = ['abc', '1,2,3', '1,2,3,4,5', '1, 2, 3, 4', '1;2;3;4', '1.2.3.4', '+1,2,3,4', '1e2,0,1,0'];
 
         foreach ($malformed as $bbox) {
             $this->getJson($this->mapUrl($bbox))
