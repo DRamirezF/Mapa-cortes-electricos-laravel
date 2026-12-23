@@ -1,4 +1,4 @@
-@props(['mode' => 'public', 'endpoint' => null, 'lat' => null, 'lng' => null, 'radiusKm' => null])
+@props(['mode' => 'public', 'endpoint' => null, 'lat' => null, 'lng' => null, 'radiusKm' => null, 'flush' => false])
 
 @php
     $mode = match ($mode) {
@@ -39,7 +39,7 @@
 @endphp
 
 <div
-    {{ $attributes->merge(['class' => 'relative w-full min-h-64 overflow-hidden rounded-[var(--radius)] border border-border bg-surface']) }}
+    {{ $attributes->merge(['class' => 'relative w-full min-h-64 overflow-hidden bg-surface'.($flush ? '' : ' rounded-[var(--radius)] border border-border')]) }}
     wire:ignore
     data-map="{{ $mode }}"
     data-map-config="{{ json_encode($mapConfig) }}"

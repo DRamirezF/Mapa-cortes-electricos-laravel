@@ -10,6 +10,8 @@ use Tests\TestCase;
 
 class MapComponentTest extends TestCase
 {
+    use ReadsMapConfig;
+
     /** MAP-01: el contenedor queda aislado del morph y expuesto al boot JS. */
     public function test_map_component_renders_an_isolated_container(): void
     {
@@ -226,18 +228,14 @@ class MapComponentTest extends TestCase
         }
     }
 
-    /**
-     * Extrae y decodifica el atributo data-map-config del HTML renderizado.
-     *
-     * @return array<string, mixed>
-     */
-    private function mapConfig(string $html): array
+    /** MAP-12: dentro de una ventana el mapa no repite el marco, pero conserva la caja. */
+    public function test_flush_map_drops_the_frame_but_keeps_the_box(): void
     {
-        $this->assertSame(1, preg_match('/data-map-config="([^"]+)"/', $html, $matches));
+        $html = (string) $this->blade('<x-map flush class="h-96" />');
 
-        // El navegador decodifica las entidades al leer dataset; acá se imita.
-        $payload = html_entity_decode($matches[1]);
-
-        return json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertStringNotContainsString('border border-border', $html);
+        $this->assertStringNotContainsString('rounded-[var(--radius)]', $html);
+        $this->assertStringContainsString('relative w-full min-h-64', $html);
+        $this->assertStringContainsString('h-96', $html);
     }
 }
