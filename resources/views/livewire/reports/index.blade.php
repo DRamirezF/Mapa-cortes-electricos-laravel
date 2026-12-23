@@ -21,11 +21,11 @@
             <a href="{{ route('reports.create') }}" data-empty-cta class="inline-flex items-center justify-center rounded-[var(--radius)] border border-accent bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Crear reporte</a>
         </x-card>
     @else
-        <ul class="mt-2 flex max-w-4xl flex-col gap-3">
+        <ul class="mx-auto mt-2 flex w-full max-w-4xl flex-col gap-3">
             @foreach ($this->outages as $outage)
                 {{-- Stable key by model id: the morph updates the right row when one is removed (LW-03). --}}
                 <li wire:key="outage-{{ $outage->id }}" data-outage-row>
-                    <x-card class="flex flex-wrap items-start justify-between gap-3">
+                    <x-card class="flex flex-wrap items-end justify-between gap-3">
                         <div class="flex min-w-0 flex-col gap-2">
                             <div class="flex flex-wrap items-center gap-2">
                                 <x-outage-status :outage="$outage" />
@@ -42,7 +42,7 @@
                         {{-- Both actions live together on the right, aligned to the
                              bottom; on mobile the block wraps under the report
                              info, never mid-group. --}}
-                        <div class="flex flex-wrap items-end justify-end gap-2">
+                        <div class="flex flex-wrap justify-end items-center gap-2">
                             {{-- Only a report that can still be edited links to the edit page. --}}
                             @if ($outage->effectiveStatus() === \App\Enums\OutageStatus::Active)
                                 <a href="{{ route('reports.edit', $outage) }}" class="text-sm text-text-muted hover:text-text underline-offset-4 hover:underline">Editar</a>
@@ -60,7 +60,7 @@
             @endforeach
         </ul>
 
-        <div class="max-w-4xl">
+        <div class="mx-auto w-full max-w-4xl">
             {{ $this->outages->links('components.pagination') }}
         </div>
     @endif
