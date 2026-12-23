@@ -55,6 +55,15 @@ final readonly class OutageData
     }
 
     /**
+     * Inverse of metersFromKilometers() for the edit form (D166, Q6):
+     * stored metres become editable kilometres.
+     */
+    public static function kilometersFromMeters(int $meters): float
+    {
+        return $meters / 1000;
+    }
+
+    /**
      * Until-closed outages still get a 72-hour ceiling; fixed ones expire
      * after their hours.
      */
