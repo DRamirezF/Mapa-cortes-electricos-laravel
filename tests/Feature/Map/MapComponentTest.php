@@ -94,6 +94,54 @@ class MapComponentTest extends TestCase
         $this->assertStringNotContainsString('user_id', $html);
     }
 
+    /** MAP-06b (D149): el modo preview expone el punto y el radio iniciales. */
+    public function test_the_preview_mode_exposes_the_initial_point_and_radius(): void
+    {
+        $html = (string) $this->blade('<x-map mode="preview" :lat="-34.6037" :lng="-58.3816" :radiusKm="5" />');
+        $config = $this->mapConfig($html);
+
+        $this->assertStringContainsString('data-map="preview"', $html);
+        $this->assertArrayHasKey('initial', $config);
+        $this->assertSame(-34.6037, $config['initial']['lat']);
+        $this->assertSame(-58.3816, $config['initial']['lng']);
+        $this->assertEqualsWithDelta(5.0, $config['initial']['radiusKm'], 0.0001);
+        // El preview no consulta el endpoint ni arrastra datos del corte.
+        $this->assertArrayNotHasKey('endpoint', $config);
+        $this->assertArrayNotHasKey('id', $config);
+    }
+
+    /** MAP-06d: el preview no registra el clic de elección del picker. */
+    public function test_the_preview_mode_does_not_wire_the_picker_click(): void
+    {
+        $source = (string) file_get_contents(resource_path('js/map/outage-map.js'));
+
+        // El único handler de clic del adaptador vive dentro del guard del
+        // picker: en preview no se registra ninguno.
+        $this->assertSame(1, substr_count($source, "map.on('click'"));
+        $this->assertMatchesRegularExpression(
+            "/if \\(options\\.mode === 'picker'\\) \\{\\s*map\\.on\\('click'/",
+            $source,
+        );
+    }
+
+    /** MAP-06c: el preview sin punto ni radio falla cerrado, como el modo. */
+    public function test_the_preview_mode_requires_the_initial_values(): void
+    {
+        try {
+            $this->blade('<x-map mode="preview" />');
+            $this->fail('The map component accepted a preview without initial values.');
+        } catch (ViewException $exception) {
+            $root = $exception;
+
+            while ($root->getPrevious() !== null) {
+                $root = $root->getPrevious();
+            }
+
+            $this->assertInstanceOf(InvalidArgumentException::class, $root);
+            $this->assertStringContainsString('El modo preview requiere lat, lng y radiusKm', $root->getMessage());
+        }
+    }
+
     /** MAP-07: el HTML renderizado no filtra PII. */
     public function test_map_html_does_not_leak_personal_data(): void
     {
@@ -141,6 +189,41 @@ class MapComponentTest extends TestCase
 
         $this->assertStringNotContainsString('{!!', $source);
         $this->assertStringNotContainsString('<script', $source);
+    }
+
+    /**
+     * MAP-11 (REQ-02/REQ-03, D147): el adaptador es el dueño del contrato de
+     * comandos. Los comandos UI → adaptador existen y CADA listener se limpia
+     * con el AbortController del adaptador (no con un cleanup suelto): se
+     * exige el signal dentro del listener de cada comando, no en cualquier
+     * listener del archivo.
+     */
+    public function test_the_adapter_owns_the_map_command_contract(): void
+    {
+        $source = (string) file_get_contents(resource_path('js/map/outage-map.js'));
+
+        // Se corta el archivo en cada `addEventListener(`: el bloque de un
+        // listener termina donde empieza el siguiente, así no puede tomar
+        // prestado el signal de otro.
+        $listeners = preg_split('/element\.addEventListener\(/', $source);
+
+        foreach (['map:set-point', 'map:set-radius'] as $command) {
+            $block = null;
+
+            foreach ($listeners as $listener) {
+                if (str_starts_with($listener, "'{$command}'")) {
+                    $block = $listener;
+                    break;
+                }
+            }
+
+            $this->assertNotNull($block, "The {$command} listener is missing.");
+            $this->assertStringContainsString(
+                '{ signal: controller.signal }',
+                $block,
+                "The {$command} listener does not use the adapter AbortController.",
+            );
+        }
     }
 
     /**

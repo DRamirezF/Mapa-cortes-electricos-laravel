@@ -202,6 +202,16 @@ async function fetchOutages(url, signal) {
  * - `map:radius-changed` → `detail: { km }`. Al dibujar o actualizar la vista
  *   previa del radio. Es informativo: el radio real se confirma al enviar.
  *
+ * Comandos que el adaptador ESCUCHA en el mismo elemento (los emite Alpine):
+ *
+ * - `map:set-point` → `detail: { lat, lng }`. Mueve el pin y el círculo.
+ * - `map:set-radius` → `detail: { km }`. Redibuja la vista previa.
+ *
+ * Los comandos son silenciosos (no re-emiten `map:point-selected` ni
+ * `map:radius-changed`): si re-emitieran, el ciclo Alpine → adaptador →
+ * evento → Alpine se realimentaría (D147). Sus listeners se limpian con el
+ * `AbortController` del adaptador.
+ *
  * Contrato de un corte (lo produce el endpoint JSON de M06; el adaptador no
  * inventa campos):
  * `{ id, lat, lng, radius_m, started_at, expires_at, duration_type, description }`
@@ -215,7 +225,7 @@ async function fetchOutages(url, signal) {
  *
  * @param {HTMLElement} element Contenedor con `data-map`.
  * @param {object} [options] Configuración que llega desde `data-map-config`.
- * @param {'public'|'picker'} [options.mode] Modo del mapa.
+ * @param {'public'|'picker'|'preview'} [options.mode] Modo del mapa.
  * @param {string} options.tileUrl Plantilla de teselas (admite `{key}`).
  * @param {string} [options.attribution] Atribución visible del proveedor.
  * @param {string|null} [options.tileKey] Clave del proveedor, inyectada en `{key}`.
@@ -223,6 +233,8 @@ async function fetchOutages(url, signal) {
  * @param {[number, number]} options.center Centro inicial `[lat, lng]`.
  * @param {number} options.zoom Zoom inicial.
  * @param {string|null} [options.endpoint] Endpoint JSON del modo público.
+ * @param {{lat: number, lng: number, radiusKm: number}} [options.initial] Punto y
+ *   radio iniciales del modo `preview` (D149).
  * @returns {Promise<object|null>} La instancia del mapa, o `null` si el
  *   contenedor se desconectó del DOM mientras se cargaba Leaflet.
  */
@@ -286,6 +298,7 @@ export async function createOutageMap(element, options = {}) {
     let pin = null;
     let selectedPoint = null;
     let previewCircle = null;
+    let lastRadiusKm = null;
     let lastOutagesSignature = null;
     let openPopupId = null;
     const circlesById = new Map();
@@ -307,20 +320,29 @@ export async function createOutageMap(element, options = {}) {
         if (pin) {
             pin.setLatLng(selectedPoint);
         } else {
-            pin = L.marker(selectedPoint, { draggable: true, icon: pinIcon }).addTo(map);
+            // Solo el picker elige un punto: en preview el pin es decorativo,
+            // no se arrastra ni emite `map:point-selected`.
+            const draggable = options.mode === 'picker';
 
-            pin.on('dragend', () => {
-                const position = pin.getLatLng();
+            pin = L.marker(selectedPoint, { draggable, icon: pinIcon }).addTo(map);
 
-                // Mueve también el estado y la vista previa: sin esto el
-                // círculo quedaba en el centro anterior.
-                setSelectedPoint(position.lat, position.lng);
-                emit('map:point-selected', { lat: position.lat, lng: position.lng });
-            });
+            if (draggable) {
+                pin.on('dragend', () => {
+                    const position = pin.getLatLng();
+
+                    // Mueve también el estado y la vista previa: sin esto el
+                    // círculo quedaba en el centro anterior.
+                    setSelectedPoint(position.lat, position.lng);
+                    emit('map:point-selected', { lat: position.lat, lng: position.lng });
+                });
+            }
         }
 
-        if (previewCircle) {
-            previewCircle.setLatLng(selectedPoint);
+        // Si ya había un radio elegido (slider antes del primer clic), el
+        // círculo se reubica en el punto nuevo: `drawRadiusPreview` no emite,
+        // así que no realimenta el ciclo de eventos (D147).
+        if (lastRadiusKm !== null) {
+            drawRadiusPreview(lastRadiusKm);
         }
     }
 
@@ -388,26 +410,71 @@ export async function createOutageMap(element, options = {}) {
         }
     }
 
-    function setRadiusPreview(km) {
+    // Vista previa del radio: se dibuja sobre el punto elegido o, mientras no
+    // haya punto, sobre el centro del mapa (REQ-03.4). No emite: el eco lo
+    // controla `setRadiusPreview` (D147).
+    function drawRadiusPreview(km) {
         const kilometers = Number(km);
 
-        if (!Number.isFinite(kilometers) || kilometers < 0 || !selectedPoint) {
+        if (!Number.isFinite(kilometers) || kilometers <= 0) {
             return;
         }
+
+        lastRadiusKm = kilometers;
+
+        const center = selectedPoint ?? map.getCenter();
 
         // El mismo estilo de los cortes (tokens) con trazo punteado para
         // distinguir la vista previa.
         if (previewCircle) {
-            previewCircle.setRadius(kmToMeters(kilometers));
+            previewCircle.setLatLng(center).setRadius(kmToMeters(kilometers));
         } else {
-            previewCircle = L.circle(selectedPoint, {
+            previewCircle = L.circle(center, {
                 radius: kmToMeters(kilometers),
                 className: 'map-outage-circle',
                 dashArray: '6 8',
             }).addTo(map);
         }
+    }
 
-        emit('map:radius-changed', { km: kilometers });
+    // Notificación adaptador → UI (con burbuja): Alpine la escucha, el
+    // adaptador no (evita el eco).
+    function setRadiusPreview(km) {
+        drawRadiusPreview(km);
+
+        if (lastRadiusKm !== null) {
+            emit('map:radius-changed', { km: lastRadiusKm });
+        }
+    }
+
+    // Comandos UI → adaptador (silenciosos): si re-emitieran, el ciclo
+    // Alpine → adaptador → evento → Alpine se realimentaría (D147). El
+    // cleanup va con el mismo AbortController del adaptador.
+    element.addEventListener('map:set-point', (event) => {
+        setSelectedPoint(event.detail.lat, event.detail.lng);
+    }, { signal: controller.signal });
+
+    element.addEventListener('map:set-radius', (event) => {
+        drawRadiusPreview(event.detail.km);
+    }, { signal: controller.signal });
+
+    // Modo preview (M09, D149): centra el mapa en el punto del corte y dibuja
+    // el pin y el círculo del radio SIN interacción de elección: no hay handler
+    // de clic, el pin no se arrastra y no se emite `map:point-selected`. El
+    // slider mueve el círculo con el comando silencioso `map:set-radius`.
+    if (options.mode === 'preview' && options.initial) {
+        const initialLat = Number(options.initial.lat);
+        const initialLng = Number(options.initial.lng);
+        const initialKm = Number(options.initial.radiusKm);
+
+        if (isValidCoordinate(initialLat, initialLng)) {
+            map.setView([initialLat, initialLng], options.zoom);
+            setSelectedPoint(initialLat, initialLng);
+
+            if (Number.isFinite(initialKm) && initialKm > 0) {
+                drawRadiusPreview(initialKm);
+            }
+        }
     }
 
     function fitToOutages() {
