@@ -12,6 +12,8 @@ Route::get('/', function () {
     return view('welcome');
 })->name('home');
 
+Route::view('/mapa', 'outages.map')->name('outages.map');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])
